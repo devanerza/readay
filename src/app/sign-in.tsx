@@ -92,7 +92,7 @@ export default function SignInScreen() {
             <TextInput
               className="font-body-md text-on-surface"
               placeholder={t("auth.passwordPlaceholder")}
-              placeholderTextColor="Colors.outline"
+              placeholderTextColor={Colors.outline}
               value={password}
               onChangeText={setPassword}
               secureTextEntry

@@ -95,7 +95,7 @@ export default function AuthScreen() {
             <TextInput
               className="font-body-md text-on-surface"
               placeholder={t("auth.newPasswordPlaceholder")}
-              placeholderTextColor="Colors.outline"
+              placeholderTextColor={Colors.outline}
               value={password}
               onChangeText={setPassword}
               secureTextEntry

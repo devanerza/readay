@@ -155,7 +155,7 @@ export default function OnboardingScreen() {
                     <TextInput
                       className="font-body-md text-on-surface"
                       placeholder={t("onboarding.namePlaceholder")}
-                      placeholderTextColor="Colors.outline"
+                      placeholderTextColor={Colors.outline}
                       value={value}
                       onChangeText={onChange}
                       onBlur={onBlur}
@@ -198,7 +198,7 @@ export default function OnboardingScreen() {
                     <TextInput
                       className="font-body-md text-on-surface"
                       placeholder={t("onboarding.yearlyGoalPlaceholder")}
-                      placeholderTextColor="Colors.outline"
+                      placeholderTextColor={Colors.outline}
                       value={value}
                       onChangeText={onChange}
                       onBlur={onBlur}
