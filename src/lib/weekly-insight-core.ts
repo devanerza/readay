@@ -1,4 +1,5 @@
 import { subDays, startOfWeek, differenceInDays } from 'date-fns';
+import { t } from '../i18n';
 
 export type WeeklyInsight = {
   narrative: string;
@@ -28,10 +29,10 @@ export function computeWeeklyInsight(sessions: SessionRow[], today: Date = new D
 
   if (!sessions || sessions.length === 0) {
     return {
-      narrative: 'No reading sessions logged this week yet. Your shelf is waiting — even 10 minutes counts.',
+      narrative: t('coach.noSessionsNarrative'),
       consistencyScore: 0,
       streakDays: 0,
-      recommendation: 'Try starting with a short 10-minute session tonight.',
+      recommendation: t('coach.noSessionsRecommendation'),
       weekTotalMinutes: 0,
       trend: 'stable',
     };
@@ -63,31 +64,50 @@ export function computeWeeklyInsight(sessions: SessionRow[], today: Date = new D
 
   const narrativeTemplates = {
     up: [
-      `You're building momentum — ${thisWeekMinutes} minutes this week, up from ${lastWeekMinutes} last week. ${consistencyScore >= 50 ? 'Consistency is growing.' : 'Keep showing up.'}`,
-      `Solid progress: ${thisWeekMinutes} minutes across ${daysReadThisWeek} days. That's ${thisWeekMinutes - lastWeekMinutes} more minutes than last week.`,
+      t('coach.narrativeUp1', {
+        minutes: thisWeekMinutes,
+        lastMinutes: lastWeekMinutes,
+        consistency: t(consistencyScore >= 50 ? 'coach.consistencyGrowing' : 'coach.keepShowingUp'),
+      }),
+      t('coach.narrativeUp2', {
+        minutes: thisWeekMinutes,
+        days: daysReadThisWeek,
+        delta: thisWeekMinutes - lastWeekMinutes,
+      }),
     ],
     down: [
-      `A quieter week at ${thisWeekMinutes} minutes. Last week you managed ${lastWeekMinutes}. Even a single short session can rebuild the rhythm.`,
-      `${thisWeekMinutes} minutes this week — a dip from ${lastWeekMinutes} last week. No pressure, just pick up where you left off.`,
+      t('coach.narrativeDown1', {
+        minutes: thisWeekMinutes,
+        lastMinutes: lastWeekMinutes,
+      }),
+      t('coach.narrativeDown2', {
+        minutes: thisWeekMinutes,
+        lastMinutes: lastWeekMinutes,
+      }),
     ],
     stable: [
-      `Steady at ${thisWeekMinutes} minutes this week, similar to last week (${lastWeekMinutes}). Consistency is the foundation.`,
-      `Another ${thisWeekMinutes}-minute week. Reliable as ever. Small increments add up over time.`,
+      t('coach.narrativeStable1', {
+        minutes: thisWeekMinutes,
+        lastMinutes: lastWeekMinutes,
+      }),
+      t('coach.narrativeStable2', {
+        minutes: thisWeekMinutes,
+      }),
     ],
   };
 
   const recommendationTemplates = {
     high: [
-      'Try increasing your session by 5 minutes this week to build endurance.',
-      'You\'re in a great groove — consider tackling a longer chapter or a denser book.',
+      t('coach.recommendationHigh1'),
+      t('coach.recommendationHigh2'),
     ],
     medium: [
-      'Aim for 3 sessions this week to build a habit loop.',
-      'Try pairing reading with a daily ritual like coffee or winding down for bed.',
+      t('coach.recommendationMedium1'),
+      t('coach.recommendationMedium2'),
     ],
     low: [
-      'Start with 10 minutes before bed for 3 days this week.',
-      'Set a tiny goal: read just 5 pages. Once you start, you\'ll likely read more.',
+      t('coach.recommendationLow1'),
+      t('coach.recommendationLow2'),
     ],
   };
 

@@ -20,6 +20,7 @@ import Toast from "../components/Toast";
 import QueryError from "../components/QueryError";
 import { SessionSkeleton } from "../components/SkeletonScreens";
 import { Colors } from "../constants/colors";
+import { t } from "../i18n";
 
 export default function ReadingSession() {
   const router = useRouter();
@@ -172,7 +173,7 @@ export default function ReadingSession() {
       queryClient.invalidateQueries({ queryKey: ["home-recommendations", userId] });
       router.back();
     } catch {
-      toast.showError("Could not save page.");
+      toast.showError(t("session.savePageError"));
     }
   };
 
@@ -184,13 +185,13 @@ export default function ReadingSession() {
   const summaryDiff = targetMinutes ? elapsedSeconds / 60 - targetMinutes : 0;
   let summaryResult: string;
   if (!targetMinutes) {
-    summaryResult = `Read for ${mins} min`;
+    summaryResult = t("session.readFor", { count: mins });
   } else if (summaryDiff >= 1) {
-    summaryResult = `Exceeded by ${Math.round(summaryDiff)} min`;
+    summaryResult = t("session.exceededBy", { count: Math.round(summaryDiff) });
   } else if (summaryDiff >= -1) {
-    summaryResult = "Met your target";
+    summaryResult = t("session.metTarget");
   } else {
-    summaryResult = `Fell short by ${Math.round(Math.abs(summaryDiff))} min`;
+    summaryResult = t("session.fellShortBy", { count: Math.round(Math.abs(summaryDiff)) });
   }
 
   if (isLoading) return <SessionSkeleton />;
@@ -214,7 +215,7 @@ export default function ReadingSession() {
             )}
           </View>
 
-          <Text className="font-title-lg text-on-surface text-center mb-1">{book?.title ?? "Reading"}</Text>
+          <Text className="font-title-lg text-on-surface text-center mb-1">{book?.title ?? t("session.fallbackTitle")}</Text>
           {book?.author ? (
             <Text className="font-body-md text-on-surface-variant italic mb-8">{book.author}</Text>
           ) : null}
@@ -224,7 +225,7 @@ export default function ReadingSession() {
             <View className="flex-row items-center gap-2 mb-2">
               <View className={`px-3 py-1 rounded-full ${targetReached ? "bg-primary/20" : "bg-surface-variant"}`}>
                 <Text className={`font-label-md text-xs ${targetReached ? "text-primary" : "text-on-surface-variant"}`}>
-                  {targetReached ? "Target reached!" : `Target: ${targetMinutes} min`}
+                  {targetReached ? t("session.targetReached") : t("session.target", { count: targetMinutes })}
                 </Text>
               </View>
             </View>
@@ -235,7 +236,7 @@ export default function ReadingSession() {
               <Icon name="timer" size={22} color={Colors.primary} filled />
               <Text className="font-display text-headline-lg-mobile text-primary tracking-widest">{timeLabel}</Text>
             </View>
-            <Text className="font-label-md text-on-surface-variant uppercase tracking-tighter">elapsed</Text>
+            <Text className="font-label-md text-on-surface-variant uppercase tracking-tighter">{t("session.elapsed")}</Text>
             {progressPct !== null ? (
               <View className="w-48 mt-2">
                 <ProgressBar progress={progressPct} />
@@ -256,7 +257,7 @@ export default function ReadingSession() {
               className="px-8 py-3 rounded-full bg-primary flex-row items-center gap-2 active:scale-95 disabled:opacity-50"
             >
               <Icon name="stop_circle" size={16} color={Colors.onPrimary} />
-              <Text className="text-on-primary font-label-md">{saving ? "Saving…" : "End Session"}</Text>
+              <Text className="text-on-primary font-label-md">{saving ? t("common.saving") : t("session.end")}</Text>
             </Pressable>
           </View>
         </View>
@@ -272,24 +273,24 @@ export default function ReadingSession() {
                 <View className="p-4 bg-primary/10 rounded-3xl">
                   <Icon name="check_circle" size={36} color={Colors.primary} filled />
                 </View>
-                <Text className="font-display text-headline-md text-on-surface text-center">Session Complete</Text>
+                <Text className="font-display text-headline-md text-on-surface text-center">{t("session.complete")}</Text>
               </View>
 
               <View className="bg-surface-container-low rounded-2xl p-5 gap-3">
                 <View className="flex-row justify-between items-center">
-                  <Text className="font-body-md text-on-surface-variant">Time read</Text>
-                  <Text className="font-title-lg text-on-surface">{mins} min {secs} sec</Text>
+                  <Text className="font-body-md text-on-surface-variant">{t("session.timeRead")}</Text>
+                  <Text className="font-title-lg text-on-surface">{t("session.timeValue", { mins, secs })}</Text>
                 </View>
                 {targetMinutes ? (
                   <>
                     <View className="h-px bg-surface-variant" />
                     <View className="flex-row justify-between items-center">
-                      <Text className="font-body-md text-on-surface-variant">Target</Text>
-                      <Text className="font-title-lg text-on-surface">{targetMinutes} min</Text>
+                      <Text className="font-body-md text-on-surface-variant">{t("session.targetLabel")}</Text>
+                      <Text className="font-title-lg text-on-surface">{t("session.minutesValue", { count: targetMinutes })}</Text>
                     </View>
                     <View className="h-px bg-surface-variant" />
                     <View className="flex-row justify-between items-center">
-                      <Text className="font-body-md text-on-surface-variant">Result</Text>
+                      <Text className="font-body-md text-on-surface-variant">{t("session.result")}</Text>
                       <Text className={`font-title-lg ${summaryDiff >= 0 ? "text-primary" : "text-secondary"}`}>
                         {summaryResult}
                       </Text>
@@ -302,7 +303,7 @@ export default function ReadingSession() {
                 onPress={handleSummaryDone}
                 className="w-full py-4 bg-primary rounded-full items-center active:opacity-90"
               >
-                <Text className="text-on-primary font-label-lg">Continue</Text>
+                <Text className="text-on-primary font-label-lg">{t("session.continue")}</Text>
               </Pressable>
             </View>
           </View>
@@ -319,7 +320,7 @@ export default function ReadingSession() {
                   <Icon name="auto_stories" size={36} color={Colors.primary} />
                 </View>
                 <Text className="font-display text-headline-md text-on-surface text-center">
-                  What page did you{'\n'}reach?
+                  {t("session.pagePrompt")}
                 </Text>
                 {book ? (
                   <Text className="font-body-md text-on-surface-variant">{book.title}</Text>
@@ -339,7 +340,7 @@ export default function ReadingSession() {
                       selectTextOnFocus
                     />
                   </View>
-                  <Text className="font-body-lg text-on-surface-variant">of {book?.page_count ?? "—"} pages</Text>
+                  <Text className="font-body-lg text-on-surface-variant">{t("session.ofPages", { count: book?.page_count ?? "—" })}</Text>
                 </View>
 
                 <View className="flex-row gap-4">
@@ -347,13 +348,13 @@ export default function ReadingSession() {
                     onPress={() => router.back()}
                     className="px-6 py-3.5 rounded-full bg-surface-variant active:opacity-80"
                   >
-                    <Text className="font-label-lg text-on-surface-variant">Skip</Text>
+                    <Text className="font-label-lg text-on-surface-variant">{t("session.skip")}</Text>
                   </Pressable>
                   <Pressable
                     onPress={handleSavePage}
                     className="px-8 py-3.5 rounded-full bg-primary active:opacity-90"
                   >
-                    <Text className="text-on-primary font-label-lg">Save</Text>
+                    <Text className="text-on-primary font-label-lg">{t("common.save")}</Text>
                   </Pressable>
                 </View>
               </View>
@@ -364,9 +365,9 @@ export default function ReadingSession() {
 
       <ConfirmModal
         visible={showTooShortConfirm}
-        title="Session too short"
-        message="Sessions under 10 seconds won't be saved."
-        confirmLabel="Discard"
+        title={t("session.tooShortTitle")}
+        message={t("session.tooShortMessage")}
+        confirmLabel={t("session.discard")}
         onCancel={() => setShowTooShortConfirm(false)}
         onConfirm={() => router.back()}
       />

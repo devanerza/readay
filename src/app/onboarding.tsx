@@ -7,7 +7,7 @@ import { supabase } from "../lib/supabase";
 import Icon from "../components/Icon";
 import Toast from "../components/Toast";
 import { useToast } from "../lib/use-toast";
-import { t } from "../i18n";
+import { t, tDynamic } from "../i18n";
 import { Colors } from "../constants/colors";
 
 const GENRES = [
@@ -25,9 +25,9 @@ type FormData = {
 };
 
 const STEPS = [
-  { key: "displayName", title: "Your Name", subtitle: "How should we call you?" },
-  { key: "favoriteGenres", title: "Favorite Genres", subtitle: "Pick the genres you love." },
-  { key: "yearlyGoal", title: "Reading Goal", subtitle: "How many books a year do you want to read?" },
+  { key: "displayName", title: "onboarding.step.displayName.title", subtitle: "onboarding.step.displayName.subtitle" },
+  { key: "favoriteGenres", title: "onboarding.step.favoriteGenres.title", subtitle: "onboarding.step.favoriteGenres.subtitle" },
+  { key: "yearlyGoal", title: "onboarding.step.yearlyGoal.title", subtitle: "onboarding.step.yearlyGoal.subtitle" },
 ] as const;
 
 const getStepValid = (step: number, data: FormData) => {
@@ -138,10 +138,10 @@ export default function OnboardingScreen() {
         >
           <View className="mt-8 gap-2">
             <Text className="font-display text-headline-lg-mobile text-on-surface">
-              {current.title}
+              {tDynamic(current.title)}
             </Text>
             <Text className="font-body-md text-on-surface-variant">
-              {current.subtitle}
+              {tDynamic(current.subtitle)}
             </Text>
           </View>
 
@@ -154,7 +154,7 @@ export default function OnboardingScreen() {
                   <View className="bg-surface-container-low rounded-xl px-4 py-3">
                     <TextInput
                       className="font-body-md text-on-surface"
-                      placeholder="e.g. Alex"
+                      placeholder={t("onboarding.namePlaceholder")}
                       placeholderTextColor="Colors.outline"
                       value={value}
                       onChangeText={onChange}
@@ -179,7 +179,7 @@ export default function OnboardingScreen() {
                       className={`px-4 py-2 rounded-full ${active ? "bg-primary" : "bg-surface-variant"}`}
                     >
                       <Text className={`font-label-md ${active ? "text-on-primary" : "text-on-surface-variant"}`}>
-                        {genre}
+                        {tDynamic("onboarding.genre." + genre)}
                       </Text>
                     </Pressable>
                   );
@@ -197,7 +197,7 @@ export default function OnboardingScreen() {
                   <View className="bg-surface-container-low rounded-xl px-4 py-3">
                     <TextInput
                       className="font-body-md text-on-surface"
-                      placeholder="Books per year"
+                      placeholder={t("onboarding.yearlyGoalPlaceholder")}
                       placeholderTextColor="Colors.outline"
                       value={value}
                       onChangeText={onChange}
@@ -218,7 +218,7 @@ export default function OnboardingScreen() {
               onPress={goBack}
               className="w-full py-3 bg-surface-variant rounded-full items-center active:scale-95"
             >
-              <Text className="text-on-surface-variant font-label-md">Back</Text>
+              <Text className="text-on-surface-variant font-label-md">{t("onboarding.back")}</Text>
             </Pressable>
           ) : null}
           <Pressable
@@ -227,7 +227,7 @@ export default function OnboardingScreen() {
             className="w-full py-4 bg-primary rounded-full items-center active:scale-95 disabled:opacity-50"
           >
             <Text className="text-on-primary font-label-md">
-              {submitting ? "Saving…" : isLastStep ? "Start Reading" : "Next"}
+              {submitting ? t("common.saving") : isLastStep ? t("sessionTracker.start") : t("onboarding.next")}
             </Text>
           </Pressable>
         </View>

@@ -20,3 +20,9 @@ export function t(key: TranslationKey, params?: Record<string, string | number>)
   }
   return value;
 }
+
+// For keys assembled at runtime (e.g. `genres.${genre}`), where the static
+// keyof typeof en check cannot see the concrete key.
+export function tDynamic(key: string, params?: Record<string, string | number>): string {
+  return t(key as TranslationKey, params);
+}

@@ -2,12 +2,13 @@ import React from "react";
 import { View, Text, Modal, Pressable } from "react-native";
 import Icon, { type IconName } from "./Icon";
 import { Colors } from "../constants/colors";
+import { t } from "../i18n";
 
 export default function ConfirmModal({
   visible,
   title,
   message,
-  confirmLabel = "Confirm",
+  confirmLabel = t("common.confirm"),
   icon = "delete",
   tone = "danger",
   onCancel,
@@ -42,7 +43,7 @@ export default function ConfirmModal({
                 onPress={onCancel}
                 className="flex-1 py-4 rounded-full bg-surface-variant items-center active:opacity-80"
               >
-                <Text className="font-label-lg text-on-surface-variant">Cancel</Text>
+                <Text className="font-label-lg text-on-surface-variant">{t("common.cancel")}</Text>
               </Pressable>
               <Pressable
                 onPress={onConfirm}

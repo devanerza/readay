@@ -12,6 +12,7 @@ import { getScheduleBlocks } from "../../lib/schedule-blocks";
 import { usePreferencesStore } from "../../stores/preferences-store";
 import { hasNotificationPermission, syncBlockReminders, stopSessionTimer } from "../../lib/session-notifications";
 import { Colors } from "../../constants/colors";
+import { t, tDynamic } from "../../i18n";
 
 import Home from "./home";
 import Library from "./library";
@@ -19,10 +20,10 @@ import Journey from "./journey";
 import Profile from "../profile";
 
 const TABS: { key: string; label: string; icon: any }[] = [
-  { key: "home", label: "Home", icon: "auto_stories" },
-  { key: "library", label: "Library", icon: "book_2" },
-  { key: "journey", label: "Journey", icon: "wb_twilight" },
-  { key: "profile", label: "Profile", icon: "person" },
+  { key: "home", label: "tabs.home", icon: "auto_stories" },
+  { key: "library", label: "tabs.library", icon: "book_2" },
+  { key: "journey", label: "tabs.journey", icon: "wb_twilight" },
+  { key: "profile", label: "profile.title", icon: "person" },
 ];
 
 const renderScene = ({ route }: { route: Route }) => {
@@ -53,7 +54,7 @@ export default function TabsLayout() {
   // Animated.Value kept in state (not a ref) so it is never read during render.
   const [menuAnim] = useState(() => new Animated.Value(0));
 
-  const routes = TABS.map((t) => ({ key: t.key, title: t.label }));
+  const routes = TABS.map((tab) => ({ key: tab.key, title: tDynamic(tab.label) }));
 
   useEffect(() => {
     if (!isLoading && !session) {
@@ -196,8 +197,8 @@ export default function TabsLayout() {
                 <Icon name="edit_note" size={20} color={Colors.primary} />
               </View>
               <View>
-                <Text className="font-label-lg text-on-surface">Add Your Own Book</Text>
-                <Text className="text-caption text-on-surface-variant">Enter book details manually</Text>
+                <Text className="font-label-lg text-on-surface">{t("common.addYourOwnBook")}</Text>
+                <Text className="text-caption text-on-surface-variant">{t("tabs.enterBookDetails")}</Text>
               </View>
             </Pressable>
 
@@ -217,8 +218,8 @@ export default function TabsLayout() {
                 <Icon name="explore" size={20} color={Colors.primary} />
               </View>
               <View>
-                <Text className="font-label-lg text-on-surface">Browse Books</Text>
-                <Text className="text-caption text-on-surface-variant">Search & explore the catalog</Text>
+                <Text className="font-label-lg text-on-surface">{t("common.browseBooks")}</Text>
+                <Text className="text-caption text-on-surface-variant">{t("tabs.searchExplore")}</Text>
               </View>
             </Pressable>
           </View>
@@ -261,7 +262,7 @@ export default function TabsLayout() {
                 <Icon name={tab.icon} size={18} color={isFocused ? Colors.onPrimary : "rgba(255,255,255,0.72)"} filled={isFocused} />
                 <View className="mt-1">
                   <Text className={`font-display text-sm ${isFocused ? "text-white" : "text-white/70"}`}>
-                    {tab.label}
+                    {tDynamic(tab.label)}
                   </Text>
                 </View>
               </Pressable>
@@ -311,7 +312,7 @@ export default function TabsLayout() {
                 <Icon name={tab.icon} size={18} color={isFocused ? Colors.onPrimary : "rgba(255,255,255,0.72)"} filled={isFocused} />
                 <View className="mt-1">
                   <Text className={`font-display text-sm ${isFocused ? "text-white" : "text-white/70"}`}>
-                    {tab.label}
+                    {tDynamic(tab.label)}
                   </Text>
                 </View>
               </Pressable>

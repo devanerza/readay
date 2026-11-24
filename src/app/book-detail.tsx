@@ -21,6 +21,7 @@ import Toast from "../components/Toast";
 import QueryError from "../components/QueryError";
 import Icon from "../components/Icon";
 import { Colors } from "../constants/colors";
+import { t } from "../i18n";
 
 export default function BookDetail() {
   const router = useRouter();
@@ -149,10 +150,10 @@ export default function BookDetail() {
       await addToQueue({ user_id: userId, book_id: bookId });
       queryClient.invalidateQueries({ queryKey: ["local-book", book_id || open_library_id] });
       queryClient.invalidateQueries({ queryKey: ["queue-item"] });
-      toast.show("Added to your library");
+      toast.show(t('bookDetail.addedToLibrary'));
     } catch (e) {
       const msg = e instanceof Error ? e.message : typeof e === 'object' && e ? (e as any).message ?? JSON.stringify(e) : String(e);
-      toast.showError(`Could not add: ${msg}`);
+      toast.showError(t('bookDetail.error.addFailed', { message: msg }));
     } finally {
       setAdding(false);
     }
@@ -195,7 +196,7 @@ export default function BookDetail() {
               )}
             </View>
 
-            <Text className="font-display text-[26px] text-on-surface text-center pt-4">{detail?.title ?? "Unknown Book"}</Text>
+            <Text className="font-display text-[26px] text-on-surface text-center pt-4">{detail?.title ?? t('bookDetail.unknownBook')}</Text>
             {displayAuthor ? (
               <Text className="font-body-md text-on-surface-variant italic mb-4">{displayAuthor}</Text>
             ) : null}
@@ -214,7 +215,7 @@ export default function BookDetail() {
               {/* Stats */}
               <View className="flex-row gap-4 w-full mb-6">
                 <View className="flex-1 bg-surface-container-low p-4 py-2 rounded-xl">
-                  <Text className="text-caption text-outline uppercase tracking-wider mb-1">Pages</Text>
+                  <Text className="text-caption text-outline uppercase tracking-wider mb-1">{t('bookDetail.stat.pages')}</Text>
                   <View className="flex-row items-center gap-2">
                     <Icon name="auto_stories" size={18} color={Colors.primary} />
                     <Text className="font-title-lg text-body-md text-primary">
@@ -223,7 +224,7 @@ export default function BookDetail() {
                   </View>
                 </View>
                 <View className="flex-1 bg-surface-container-low p-4 py-2 rounded-xl">
-                  <Text className="text-caption text-outline uppercase tracking-wider mb-1">Released</Text>
+                  <Text className="text-caption text-outline uppercase tracking-wider mb-1">{t('bookDetail.stat.released')}</Text>
                   <View className="flex-row items-center gap-2">
                     <Icon name="calendar_month" size={18} color={Colors.primary} />
                     <Text className="font-title-lg text-body-md text-primary">{detail?.first_publish_date ?? "—"}</Text>
@@ -238,7 +239,7 @@ export default function BookDetail() {
                   className="w-full py-4 bg-primary rounded-full items-center flex-row justify-center gap-2 active:scale-95"
                 >
                   <Icon name="auto_stories" size={20} color={Colors.onPrimary} filled />
-                  <Text className="text-white font-label-md">Start Reading</Text>
+                  <Text className="text-white font-label-md">{t('sessionTracker.start')}</Text>
                 </Pressable>
               ) : (
                 <Pressable
@@ -247,7 +248,7 @@ export default function BookDetail() {
                   className="w-full py-4 bg-primary rounded-full items-center flex-row justify-center gap-2 active:scale-95 disabled:opacity-50"
                 >
                   <Icon name={adding ? "check" : "book_2"} size={20} color={Colors.onPrimary} filled />
-                  <Text className="text-white font-label-md">{adding ? "Adding..." : "Add to Library"}</Text>
+                  <Text className="text-white font-label-md">{adding ? t('bookDetail.adding') : t('common.addToLibrary')}</Text>
                 </Pressable>
               )}
             </View>
@@ -260,7 +261,7 @@ export default function BookDetail() {
                 <View className="w-10 h-10 rounded-full bg-secondary-container items-center justify-center">
                   <Icon name="info" size={18} color={Colors.secondary} />
                 </View>
-                <Text className="font-headline-md text-on-surface">About this book</Text>
+                <Text className="font-headline-md text-on-surface">{t('bookDetail.about')}</Text>
               </View>
               <Text className="font-body-lg text-on-surface-variant leading-relaxed">
                 {displayDescription}
@@ -273,12 +274,12 @@ export default function BookDetail() {
             <View className="px-margin-page mt-8">
               <View className="bg-surface-container-high/40 p-6 rounded-2xl border border-surface-variant">
                 <View className="flex-row justify-between items-center mb-2">
-                  <Text className="font-title-lg text-on-surface">Your Reading</Text>
+                  <Text className="font-title-lg text-on-surface">{t('bookDetail.yourReading')}</Text>
                   <Text className="font-label-md text-primary">{currentPage} / {pageCount}</Text>
                 </View>
                 <ProgressBar progress={progressPct} />
                 <Text className="mt-3 text-caption text-on-surface-variant">
-                  {currentPage > 0 ? `${Math.round(progressPct)}% complete` : "Not started yet"}
+                  {currentPage > 0 ? t('bookDetail.progress.complete', { pct: Math.round(progressPct) }) : t('bookDetail.progress.notStarted')}
                 </Text>
               </View>
             </View>
@@ -286,12 +287,12 @@ export default function BookDetail() {
             <View className="px-margin-page mt-8">
               <View className="bg-surface-container-high/40 p-6 rounded-2xl border border-surface-variant">
                 <View className="flex-row justify-between items-center mb-2">
-                  <Text className="font-title-lg text-on-surface">Your Reading</Text>
-                  <Text className="font-label-md text-primary">{stats.totalMinutes} min</Text>
+                  <Text className="font-title-lg text-on-surface">{t('bookDetail.yourReading')}</Text>
+                  <Text className="font-label-md text-primary">{stats.totalMinutes} {t('common.min')}</Text>
                 </View>
                 <ProgressBar progress={Math.min((stats.totalPages / 300) * 100, 100)} />
                 <Text className="mt-3 text-caption text-on-surface-variant italic">
-                  {stats.sessionsCount} session{stats.sessionsCount !== 1 ? "s" : ""} logged
+                  {t(stats.sessionsCount !== 1 ? 'bookDetail.sessions.logged_other' : 'bookDetail.sessions.logged_one', { count: stats.sessionsCount })}
                 </Text>
               </View>
             </View>
@@ -304,9 +305,9 @@ export default function BookDetail() {
 
       <ConfirmModal
         visible={confirmStart}
-        title="Start reading session?"
-        message={`Start "${detail?.title ?? "this book"}"?`}
-        confirmLabel="Start"
+        title={t('bookDetail.confirmStart.title')}
+        message={t('bookDetail.confirmStart.message', { title: detail?.title ?? t('bookDetail.fallback.thisBook') })}
+        confirmLabel={t('common.start')}
         icon="auto_stories"
         tone="primary"
         onCancel={() => setConfirmStart(false)}

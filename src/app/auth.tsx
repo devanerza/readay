@@ -71,17 +71,17 @@ export default function AuthScreen() {
               <Icon name="auto_stories" size={32} color={Colors.primary} />
             </View>
             <Text className="font-display text-headline-lg-mobile text-on-surface text-center">
-              Create your account
+              {t("auth.createAccount")}
             </Text>
             <Text className="font-body-md text-on-surface-variant text-center mt-3">
-              Enter your email and choose a password
+              {t("auth.enterEmailChoosePassword")}
             </Text>
           </View>
 
           <View className="bg-surface-container-low rounded-xl px-4 py-3 mb-3">
             <TextInput
               className="font-body-md text-on-surface"
-              placeholder="you@example.com"
+              placeholder={t("auth.emailPlaceholder")}
               placeholderTextColor={Colors.outline}
               value={email}
               onChangeText={setEmail}
@@ -94,7 +94,7 @@ export default function AuthScreen() {
           <View className="bg-surface-container-low rounded-xl px-4 py-3 mb-4">
             <TextInput
               className="font-body-md text-on-surface"
-              placeholder="Password (6+ characters)"
+              placeholder={t("auth.newPasswordPlaceholder")}
               placeholderTextColor="Colors.outline"
               value={password}
               onChangeText={setPassword}
@@ -113,16 +113,16 @@ export default function AuthScreen() {
             className="w-full py-4 bg-primary rounded-full items-center active:scale-95 disabled:opacity-50"
           >
             <Text className="text-on-primary font-label-md">
-              {loading ? "Creating account…" : "Create Account"}
+              {loading ? t("auth.creatingAccount") : t("auth.createAccountButton")}
             </Text>
           </Pressable>
 
           <View className="flex-row justify-center mt-6">
             <Text className="font-body-md text-on-surface-variant">
-              Already have an account?{" "}
+              {t("auth.alreadyHaveAccount")}{" "}
             </Text>
             <Pressable onPress={() => router.push("/sign-in" as never)}>
-              <Text className="font-label-md text-primary">Sign in</Text>
+              <Text className="font-label-md text-primary">{t("auth.signIn")}</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>

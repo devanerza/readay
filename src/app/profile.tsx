@@ -20,10 +20,10 @@ import Toast from "../components/Toast";
 import Icon, { type IconName } from "../components/Icon";
 import { useToast } from "../lib/use-toast";
 import { Colors } from "../constants/colors";
-import { t } from "../i18n";
+import { t, tDynamic } from "../i18n";
 
 const PREFERENCE_ROWS: { key: string; icon: IconName; label: string }[] = [
-  { key: "reminders", icon: "schedule", label: "Schedule reminders" },
+  { key: "reminders", icon: "schedule", label: "settings.scheduleReminders" },
 ];
 
 export default function Settings() {
@@ -83,13 +83,13 @@ export default function Settings() {
   };
 
   const preferenceValues: Record<string, string> = {
-    reminders: remindersEnabled ? "On" : "Off",
+    reminders: remindersEnabled ? t("common.on") : t("common.off"),
   };
 
   return (
     <View className="flex-1 bg-surface">
       <SafeAreaView edges={["top"]} className="flex-1">
-        <TopAppBar title="Profile" onBack={() => router.back()} />
+        <TopAppBar title={t("profile.title")} onBack={() => router.back()} />
 
         {profileError ? (
           <QueryError message={profileErrorObj?.message} onRetry={() => void refetchProfile()} />
@@ -116,7 +116,7 @@ export default function Settings() {
 
           {/* Preferences */}
           <View className="gap-2">
-            <Text className="font-label-md text-on-surface-variant uppercase tracking-wider px-1">Preferences</Text>
+            <Text className="font-label-md text-on-surface-variant uppercase tracking-wider px-1">{t("settings.preferences")}</Text>
             <View className="bg-surface-container-low rounded-2xl overflow-hidden">
               {PREFERENCE_ROWS.map((row) => (
                 <Pressable
@@ -126,7 +126,7 @@ export default function Settings() {
                 >
                   <View className="flex-row items-center gap-3">
                     <Icon name={row.icon} size={20} color={Colors.primary} />
-                    <Text className="font-body-lg text-on-surface">{row.label}</Text>
+                    <Text className="font-body-lg text-on-surface">{tDynamic(row.label)}</Text>
                   </View>
                   <View className="flex-row items-center gap-1">
                     <Text className="font-label-md text-on-surface-variant">{preferenceValues[row.key]}</Text>
@@ -139,11 +139,11 @@ export default function Settings() {
 
           {/* About */}
           <View className="gap-2">
-            <Text className="font-label-md text-on-surface-variant uppercase tracking-wider px-1">About</Text>
+            <Text className="font-label-md text-on-surface-variant uppercase tracking-wider px-1">{t("settings.about")}</Text>
             <View className="flex-row items-center justify-between px-5 py-4 bg-surface-container-low rounded-2xl">
               <View className="flex-row items-center gap-3">
                 <Icon name="info" size={20} color={Colors.primary} />
-                <Text className="font-body-lg text-on-surface">Version</Text>
+                <Text className="font-body-lg text-on-surface">{t("settings.version")}</Text>
               </View>
               <Text className="font-label-md text-on-surface-variant">1.0.0</Text>
             </View>
@@ -156,7 +156,7 @@ export default function Settings() {
             className="flex-row items-center justify-center gap-2 py-4 rounded-full bg-error/10 active:bg-error/20"
           >
             <Icon name="logout" size={20} color={Colors.error} />
-            <Text className="font-label-lg text-error">{signingOut ? "Signing out…" : "Sign Out"}</Text>
+            <Text className="font-label-lg text-error">{signingOut ? t("settings.signingOut") : t("settings.signOut")}</Text>
           </Pressable>
         </ScrollView>
         )}
@@ -166,9 +166,9 @@ export default function Settings() {
 
       <ConfirmModal
         visible={confirmSignOut}
-        title="Sign out?"
-        message="You'll need to sign in again to access your library."
-        confirmLabel="Sign Out"
+        title={t("settings.signOutTitle")}
+        message={t("settings.signOutMessage")}
+        confirmLabel={t("settings.signOut")}
         icon="logout"
         onCancel={() => setConfirmSignOut(false)}
         onConfirm={handleSignOut}

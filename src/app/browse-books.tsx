@@ -12,6 +12,7 @@ import QueryError from "../components/QueryError";
 import Icon from "../components/Icon";
 import { SkeletonBlock } from "../components/Skeleton";
 import { Colors } from "../constants/colors";
+import { t, tDynamic } from "../i18n";
 
 const GENRES = [
   { label: "All" },
@@ -36,6 +37,22 @@ const SUBJECT_MAP: Record<string, string> = {
   "Self-Help": "self_help",
   "History": "history",
 };
+
+const GENRE_LABEL_KEYS: Record<string, string> = {
+  "All": "all",
+  "Fiction": "fiction",
+  "Mystery": "mystery",
+  "Sci-Fi": "sciFi",
+  "Memoirs": "memoirs",
+  "Classics": "classics",
+  "Poetry": "poetry",
+  "Self-Help": "selfHelp",
+  "History": "history",
+};
+
+function genreLabel(label: string) {
+  return tDynamic(`browse.genre.${GENRE_LABEL_KEYS[label] ?? "all"}`);
+}
 
 function olToDisplay(doc: OLSearchResult) {
   return {
@@ -100,7 +117,7 @@ export default function BrowseBooks() {
     <View className="flex-1 bg-surface">
       <SafeAreaView edges={["top"]} className="flex-1">
         <TopAppBar
-          title="Browse Books"
+          title={t('common.browseBooks')}
           leftSlot={
             <Pressable
               onPress={() => router.back()}
@@ -128,7 +145,7 @@ export default function BrowseBooks() {
               <Icon name="search" size={20} color={Colors.outline} />
               <TextInput
                 className="flex-1 font-label-md text-on-surface"
-                placeholder="Search books by title or author..."
+                placeholder={t('browse.searchPlaceholder')}
                 placeholderTextColor={Colors.outline}
                 value={query}
                 onChangeText={setQuery}
@@ -161,7 +178,7 @@ export default function BrowseBooks() {
                     className={active ? "px-5 py-2 rounded-full bg-primary" : "px-5 py-2 rounded-full bg-surface-container-low"}
                   >
                     <Text className={active ? "font-label-md text-on-primary" : "font-label-md text-on-surface-variant"}>
-                      {g.label}
+                      {genreLabel(g.label)}
                     </Text>
                   </Pressable>
                 );
@@ -176,16 +193,16 @@ export default function BrowseBooks() {
             ) : displayDocs.length > 0 ? (
               <View className="gap-4">
                 <Text className="font-headline-lg-mobile text-on-surface">
-                  Results for &ldquo;{debouncedQuery}&rdquo;
+                  {t('browse.resultsFor', { query: debouncedQuery })}
                 </Text>
                 <BookGrid docs={displayDocs} router={router} />
               </View>
             ) : (
               <View className="gap-2 pt-8 items-center">
                 <Icon name="search_off" size={40} color={Colors.outline} />
-                <Text className="font-title-lg text-on-surface">No results found</Text>
+                <Text className="font-title-lg text-on-surface">{t('browse.noResultsFound')}</Text>
                 <Text className="font-body-md text-on-surface-variant text-center">
-                  Try a different title or author name.
+                  {t('browse.tryDifferentTitle')}
                 </Text>
               </View>
             )
@@ -193,7 +210,7 @@ export default function BrowseBooks() {
             <BookGridSkeleton />
           ) : displayDocs.length > 0 ? (
             <View className="gap-4">
-              <Text className="font-headline-lg-mobile text-on-surface">{activeGenre} Books</Text>
+              <Text className="font-headline-lg-mobile text-on-surface">{t('browse.genreBooks', { genre: genreLabel(activeGenre) })}</Text>
               <BookGrid docs={displayDocs} router={router} />
             </View>
           ) : null}
@@ -230,7 +247,7 @@ function BookGrid({ docs, router }: { docs: OLSearchResult[]; router: ReturnType
                 />
               ) : (
                 <View className="flex-1 items-center justify-center p-4">
-                  <Text className="text-outline font-display text-2xl text-center">{d.title[0] ?? "?"}</Text>
+                  <Text className="text-outline font-display text-2xl text-center">{d.title[0] ?? t('browse.coverFallback')}</Text>
                 </View>
               )}
             </View>

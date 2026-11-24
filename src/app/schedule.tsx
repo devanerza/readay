@@ -18,9 +18,10 @@ import QueryError from "../components/QueryError";
 import ConfirmModal from "../components/ConfirmModal";
 import { ScheduleSkeleton } from "../components/SkeletonScreens";
 import { Colors } from "../constants/colors";
+import { t, tDynamic } from "../i18n";
 
-const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const FULL_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const DAY_NAMES = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+const FULL_DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 type FormState = {
   day_of_week: number;
@@ -36,7 +37,7 @@ const emptyForm: FormState = {
   start_hour: "19",
   start_minute: "00",
   duration_minutes: "20",
-  label: "Reading Session",
+  label: t("schedule.defaultLabel"),
   book_id: null,
 };
 
@@ -126,7 +127,7 @@ export default function Schedule() {
       resetForm();
       resyncReminders();
     },
-    onError: (e) => toast.showError(`Could not save schedule block: ${e instanceof Error ? e.message : String(e)}`),
+    onError: (e) => toast.showError(t("schedule.saveError", { message: e instanceof Error ? e.message : String(e) })),
   });
 
   const deleteMutation = useMutation({
@@ -135,7 +136,7 @@ export default function Schedule() {
       queryClient.invalidateQueries({ queryKey: ["schedule-blocks", userId] });
       resyncReminders();
     },
-    onError: (e) => toast.showError(`Could not delete schedule block: ${e instanceof Error ? e.message : String(e)}`),
+    onError: (e) => toast.showError(t("schedule.deleteError", { message: e instanceof Error ? e.message : String(e) })),
   });
 
   const resetForm = () => {
@@ -172,7 +173,7 @@ export default function Schedule() {
             <Pressable onPress={() => router.back()} className="p-2 -ml-2 active:bg-surface-container rounded-full">
               <Icon name="arrow_back" color={Colors.primary} />
             </Pressable>
-            <Text className="font-display text-headline-md text-primary ml-2">Schedule</Text>
+            <Text className="font-display text-headline-md text-primary ml-2">{t("schedule.title")}</Text>
           </View>
           <Pressable
             onPress={() => { resetForm(); setShowForm(true); }}
@@ -195,15 +196,15 @@ export default function Schedule() {
         >
           {/* Today's Blocks */}
           <View className="gap-4 mt-2">
-            <Text className="font-display text-title-lg text-on-surface">Today</Text>
+            <Text className="font-display text-title-lg text-on-surface">{t("schedule.today")}</Text>
             {todayBlocks.length > 0 ? todayBlocks.map((block) => (
               <BlockCard key={block.id} block={block} onEdit={() => editBlock(block)} onDelete={() => setDeleteTarget({ id: block.id, label: block.label })} />
             )) : (
               <View className="bg-surface-container-low rounded-2xl p-6 items-center gap-3">
                 <Icon name="schedule" size={32} color={Colors.outline} />
-                <Text className="font-body-md text-on-surface-variant text-center">No reading blocks scheduled for today.</Text>
+                <Text className="font-body-md text-on-surface-variant text-center">{t("schedule.todayEmpty")}</Text>
                 <Pressable onPress={() => { resetForm(); setShowForm(true); }} className="mt-2">
-                  <Text className="text-primary font-label-md">Add a block</Text>
+                  <Text className="text-primary font-label-md">{t("schedule.addBlockLink")}</Text>
                 </Pressable>
               </View>
             )}
@@ -212,9 +213,9 @@ export default function Schedule() {
           {/* All Blocks */}
           <View className="gap-4">
             <View className="flex-row justify-between items-center">
-              <Text className="font-display text-title-lg text-on-surface">All Blocks</Text>
+              <Text className="font-display text-title-lg text-on-surface">{t("schedule.allBlocks")}</Text>
               <Pressable onPress={() => { resetForm(); setShowForm(true); }}>
-                <Text className="text-primary font-label-md">+ Add</Text>
+                <Text className="text-primary font-label-md">{t("schedule.addShort")}</Text>
               </Pressable>
             </View>
             {allBlocks.length > 0 ? (
@@ -226,9 +227,9 @@ export default function Schedule() {
             ) : (
               <View className="bg-surface-container-low rounded-2xl p-6 items-center gap-3">
                 <Icon name="schedule" size={32} color={Colors.outline} />
-                <Text className="font-body-md text-on-surface-variant text-center">No reading blocks set.</Text>
+                <Text className="font-body-md text-on-surface-variant text-center">{t("schedule.allEmpty")}</Text>
                 <Pressable onPress={() => { resetForm(); setShowForm(true); }} className="mt-2">
-                  <Text className="text-primary font-label-md">Add your first block</Text>
+                  <Text className="text-primary font-label-md">{t("schedule.addFirstBlock")}</Text>
                 </Pressable>
               </View>
             )}
@@ -238,7 +239,7 @@ export default function Schedule() {
           {showForm && (
             <View className="bg-surface-container-low rounded-2xl p-6 gap-6">
               <View className="flex-row justify-between items-center">
-                <Text className="font-title-lg text-on-surface">{editingId ? "Edit Block" : "New Block"}</Text>
+                <Text className="font-title-lg text-on-surface">{editingId ? t("schedule.editBlock") : t("schedule.newBlock")}</Text>
                 <Pressable onPress={resetForm} className="p-1">
                   <Icon name="close" size={20} color={Colors.onSurfaceVariant} />
                 </Pressable>
@@ -246,13 +247,13 @@ export default function Schedule() {
 
               {/* Label */}
               <View className="gap-2">
-                <Text className="font-label-md text-on-surface-variant">Label</Text>
+                <Text className="font-label-md text-on-surface-variant">{t("schedule.label")}</Text>
                 <View className="bg-surface rounded-xl px-4 py-3">
                   <TextInput
                     className="font-body-md text-on-surface"
                     value={form.label}
                     onChangeText={(v) => setForm((f) => ({ ...f, label: v }))}
-                    placeholder="Evening Reading"
+                    placeholder={t("schedule.labelPlaceholder")}
                     placeholderTextColor={Colors.outline}
                   />
                 </View>
@@ -260,7 +261,7 @@ export default function Schedule() {
 
               {/* Book (optional) */}
               <View className="gap-2">
-                <Text className="font-label-md text-on-surface-variant">Book (optional)</Text>
+                <Text className="font-label-md text-on-surface-variant">{t("schedule.bookOptional")}</Text>
                 {selectedBook ? (
                   <View className="flex-row items-center gap-3 bg-surface rounded-xl px-4 py-3">
                     <View className="w-10 h-14 rounded overflow-hidden bg-surface-variant">
@@ -288,14 +289,14 @@ export default function Schedule() {
                     className="bg-surface rounded-xl px-4 py-3.5 flex-row items-center gap-3 active:bg-surface-variant"
                   >
                     <Icon name="book_2" size={20} color={Colors.outline} />
-                    <Text className="font-body-md text-on-surface-variant">Pick a book from your queue</Text>
+                    <Text className="font-body-md text-on-surface-variant">{t("schedule.pickFromQueue")}</Text>
                   </Pressable>
                 )}
               </View>
 
               {/* Day */}
               <View className="gap-2">
-                <Text className="font-label-md text-on-surface-variant">Day</Text>
+                <Text className="font-label-md text-on-surface-variant">{t("schedule.day")}</Text>
                 <View className="flex-row flex-wrap gap-2">
                   {DAY_NAMES.map((name, i) => (
                     <Pressable
@@ -304,7 +305,7 @@ export default function Schedule() {
                       className={`px-4 py-2 rounded-full ${form.day_of_week === i ? "bg-primary" : "bg-surface-variant"}`}
                     >
                       <Text className={`font-label-md ${form.day_of_week === i ? "text-on-primary" : "text-on-surface-variant"}`}>
-                        {name}
+                        {tDynamic("common.day." + name)}
                       </Text>
                     </Pressable>
                   ))}
@@ -313,14 +314,14 @@ export default function Schedule() {
 
               {/* Start Time */}
               <View className="gap-2">
-                <Text className="font-label-md text-on-surface-variant">Start Time</Text>
+                <Text className="font-label-md text-on-surface-variant">{t("schedule.startTime")}</Text>
                 <View className="flex-row gap-3">
                   <View className="flex-1 bg-surface rounded-xl px-4 py-3">
                     <TextInput
                       className="font-body-md text-on-surface"
                       value={form.start_hour}
                       onChangeText={(v) => setForm((f) => ({ ...f, start_hour: v.replace(/\D/g, "").slice(0, 2) }))}
-                      placeholder="19"
+                      placeholder={t("schedule.hourPlaceholder")}
                       placeholderTextColor={Colors.outline}
                       keyboardType="number-pad"
                       maxLength={2}
@@ -332,7 +333,7 @@ export default function Schedule() {
                       className="font-body-md text-on-surface"
                       value={form.start_minute}
                       onChangeText={(v) => setForm((f) => ({ ...f, start_minute: v.replace(/\D/g, "").slice(0, 2) }))}
-                      placeholder="00"
+                      placeholder={t("schedule.minutePlaceholder")}
                       placeholderTextColor={Colors.outline}
                       keyboardType="number-pad"
                       maxLength={2}
@@ -343,13 +344,13 @@ export default function Schedule() {
 
               {/* Duration */}
               <View className="gap-2">
-                <Text className="font-label-md text-on-surface-variant">Duration (minutes)</Text>
+                <Text className="font-label-md text-on-surface-variant">{t("schedule.duration")}</Text>
                 <View className="bg-surface rounded-xl px-4 py-3">
                   <TextInput
                     className="font-body-md text-on-surface"
                     value={form.duration_minutes}
                     onChangeText={(v) => setForm((f) => ({ ...f, duration_minutes: v.replace(/\D/g, "").slice(0, 3) }))}
-                    placeholder="20"
+                    placeholder={t("schedule.durationPlaceholder")}
                     placeholderTextColor={Colors.outline}
                     keyboardType="number-pad"
                   />
@@ -362,7 +363,7 @@ export default function Schedule() {
                 className="w-full py-4 bg-primary rounded-full items-center active:scale-95 disabled:opacity-50"
               >
                 <Text className="text-on-primary font-label-md">
-                  {saveMutation.isPending ? "Saving…" : editingId ? "Save Changes" : "Add Block"}
+                  {saveMutation.isPending ? t("common.saving") : editingId ? t("schedule.saveChanges") : t("schedule.addBlock")}
                 </Text>
               </Pressable>
             </View>
@@ -375,7 +376,7 @@ export default function Schedule() {
           <View className="flex-1 bg-black/40">
             <View className="flex-1 mt-24 bg-surface rounded-t-3xl">
               <View className="flex-row justify-between items-center px-6 py-4 border-b border-surface-variant/30">
-                <Text className="font-display text-title-lg text-on-surface">Pick a Book</Text>
+                <Text className="font-display text-title-lg text-on-surface">{t("schedule.pickBook")}</Text>
                 <Pressable onPress={() => setShowBookPicker(false)} className="p-1">
                   <Icon name="close" size={20} color={Colors.onSurfaceVariant} />
                 </Pressable>
@@ -402,7 +403,7 @@ export default function Schedule() {
                       )}
                     </View>
                     <View className="flex-1">
-                      <Text className="font-label-md text-on-surface" numberOfLines={1}>{item.books?.title ?? "Unknown"}</Text>
+                      <Text className="font-label-md text-on-surface" numberOfLines={1}>{item.books?.title ?? t("common.unknown")}</Text>
                       {item.books?.author ? (
                         <Text className="text-caption text-on-surface-variant">{item.books.author}</Text>
                       ) : null}
@@ -413,7 +414,7 @@ export default function Schedule() {
                 ListEmptyComponent={
                   <View className="items-center py-12 gap-3">
                     <Icon name="book_2" size={32} color={Colors.outline} />
-                    <Text className="font-body-md text-on-surface-variant text-center">No books in your queue yet.{'\n'}Add books from Discover first.</Text>
+                    <Text className="font-body-md text-on-surface-variant text-center">{t("schedule.queueEmpty")}</Text>
                   </View>
                 }
               />
@@ -424,9 +425,9 @@ export default function Schedule() {
 
       <ConfirmModal
         visible={!!deleteTarget}
-        title="Delete Block"
-        message={`Remove "${deleteTarget?.label ?? "this block"}"?`}
-        confirmLabel="Delete"
+        title={t("schedule.deleteBlockTitle")}
+        message={t("schedule.deleteConfirm", { label: deleteTarget?.label ?? t("schedule.thisBlock") })}
+        confirmLabel={t("common.delete")}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
@@ -464,7 +465,12 @@ function BlockCard({ block, onEdit, onDelete }: { block: ScheduleBlockWithBook; 
           <Text className="text-caption text-primary" numberOfLines={1}>{block.books.title}</Text>
         ) : null}
         <Text className="text-caption text-on-surface-variant">
-          {FULL_DAYS[block.day_of_week]} • {block.start_time.slice(0, 5)} – {block.end_time.slice(0, 5)} • {duration} min
+          {t("schedule.blockTime", {
+            day: tDynamic("common.day.full." + FULL_DAYS[block.day_of_week]),
+            start: block.start_time.slice(0, 5),
+            end: block.end_time.slice(0, 5),
+            duration,
+          })}
         </Text>
       </View>
       <View className="flex-row gap-2">
