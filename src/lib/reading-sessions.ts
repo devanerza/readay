@@ -74,28 +74,6 @@ export async function getReadingStats(userId: string): Promise<ReadingStats> {
   };
 }
 
-export async function getWeeklySessionDays(userId: string, weeksBack: number = 4): Promise<{ date: string; minutes: number }[]> {
-  const start = subDays(new Date(), weeksBack * 7);
-  const { data } = await supabase
-    .from('reading_sessions')
-    .select('date, duration_seconds')
-    .eq('user_id', userId)
-    .gte('date', start.toISOString())
-    .order('date', { ascending: true });
-
-  if (!data) return [];
-
-  const dayMap = new Map<string, number>();
-  data.forEach((s) => {
-    const key = s.date.slice(0, 10);
-    dayMap.set(key, (dayMap.get(key) ?? 0) + s.duration_seconds);
-  });
-  return Array.from(dayMap.entries()).map(([date, seconds]) => ({
-    date,
-    minutes: Math.round(seconds / 60),
-  }));
-}
-
 export type DailySessionCount = { date: string; count: number };
 
 // Dense, Monday-first day list so the contribution grid can render empty

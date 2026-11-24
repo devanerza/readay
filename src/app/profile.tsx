@@ -18,9 +18,8 @@ import ConfirmModal from "../components/ConfirmModal";
 import Icon, { type IconName } from "../components/Icon";
 import { Colors } from "../constants/colors";
 
-const PREFERENCE_ROWS: { key: string; icon: IconName; label: string; value?: string }[] = [
+const PREFERENCE_ROWS: { key: string; icon: IconName; label: string }[] = [
   { key: "reminders", icon: "schedule", label: "Schedule reminders" },
-  { key: "theme", icon: "light_mode", label: "Theme", value: "Paper White" },
 ];
 
 export default function Settings() {
@@ -68,7 +67,6 @@ export default function Settings() {
 
   const preferenceValues: Record<string, string> = {
     reminders: remindersEnabled ? "On" : "Off",
-    theme: "Paper White",
   };
 
   return (
@@ -100,30 +98,22 @@ export default function Settings() {
           <View className="gap-2">
             <Text className="font-label-md text-on-surface-variant uppercase tracking-wider px-1">Preferences</Text>
             <View className="bg-surface-container-low rounded-2xl overflow-hidden">
-              {PREFERENCE_ROWS.map((row, i) => {
-                const content = (
-                  <>
-                    <View className="flex-row items-center gap-3">
-                      <Icon name={row.icon} size={20} color={Colors.primary} />
-                      <Text className="font-body-lg text-on-surface">{row.label}</Text>
-                    </View>
-                    <View className="flex-row items-center gap-1">
-                      <Text className="font-label-md text-on-surface-variant">{preferenceValues[row.key]}</Text>
-                      <Icon name="chevron_right" size={18} color={Colors.outline} />
-                    </View>
-                  </>
-                );
-                const className = `flex-row items-center justify-between px-5 py-4 ${i > 0 ? "border-t border-outline/10" : ""}`;
-                return row.key === "reminders" ? (
-                  <Pressable key={row.key} onPress={handleToggleReminders} className={className}>
-                    {content}
-                  </Pressable>
-                ) : (
-                  <View key={row.key} className={className}>
-                    {content}
+              {PREFERENCE_ROWS.map((row) => (
+                <Pressable
+                  key={row.key}
+                  onPress={handleToggleReminders}
+                  className="flex-row items-center justify-between px-5 py-4"
+                >
+                  <View className="flex-row items-center gap-3">
+                    <Icon name={row.icon} size={20} color={Colors.primary} />
+                    <Text className="font-body-lg text-on-surface">{row.label}</Text>
                   </View>
-                );
-              })}
+                  <View className="flex-row items-center gap-1">
+                    <Text className="font-label-md text-on-surface-variant">{preferenceValues[row.key]}</Text>
+                    <Icon name="chevron_right" size={18} color={Colors.outline} />
+                  </View>
+                </Pressable>
+              ))}
             </View>
           </View>
 
