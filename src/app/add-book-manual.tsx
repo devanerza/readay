@@ -8,7 +8,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,7 +15,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "../stores/auth-store";
 import { addBookToLibrary } from "../lib/queue-items";
 import TopAppBar from "../components/TopAppBar";
+import Toast from "../components/Toast";
 import Icon from "../components/Icon";
+import { useToast } from "../lib/use-toast";
 import { Colors } from "../constants/colors";
 
 interface BookForm {
@@ -40,6 +41,7 @@ const INITIAL_FORM: BookForm = {
 export default function AddBookManual() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const toast = useToast();
   const session = useAuthStore((s) => s.session);
   const userId = session?.user.id;
 
@@ -69,7 +71,7 @@ export default function AddBookManual() {
       router.back();
     },
     onError: (err: Error) => {
-      Alert.alert("Error", err.message || "Failed to add book. Please try again.");
+      toast.showError(err.message || "Failed to add book. Please try again.");
     },
   });
 
@@ -200,6 +202,8 @@ export default function AddBookManual() {
           </Pressable>
         </View>
       </SafeAreaView>
+
+      <Toast message={toast.message} icon={toast.icon} onDismiss={toast.dismiss} />
     </KeyboardAvoidingView>
   );
 }

@@ -17,6 +17,7 @@ import TopAppBar from "../components/TopAppBar";
 import ProgressBar from "../components/ProgressBar";
 import ConfirmModal from "../components/ConfirmModal";
 import Toast from "../components/Toast";
+import QueryError from "../components/QueryError";
 import { SessionSkeleton } from "../components/SkeletonScreens";
 import { Colors } from "../constants/colors";
 
@@ -43,17 +44,24 @@ export default function ReadingSession() {
   const elapsedSec = () =>
     Math.floor((accumulatedMsRef.current + (runningSinceRef.current ? Date.now() - runningSinceRef.current : 0)) / 1000);
 
-  const { data: book, isLoading } = useQuery({
+  const { data: book, isLoading, isError: bookIsError, error: bookError, refetch: refetchBook } = useQuery({
     queryKey: ["session-book", book_id],
     queryFn: () => getBook(book_id!),
     enabled: !!book_id,
   });
 
-  const { data: currentPage = 0 } = useQuery({
+  const { data: currentPage = 0, isError: currentPageIsError, error: currentPageError, refetch: refetchCurrentPage } = useQuery({
     queryKey: ["current-page", book_id, userId],
     queryFn: () => getCurrentPage(book_id!, userId!),
     enabled: !!book_id && !!userId,
   });
+
+  const hasQueryError = bookIsError || currentPageIsError;
+
+  const handleRetry = () => {
+    if (bookError) refetchBook();
+    if (currentPageError) refetchCurrentPage();
+  };
 
   const elapsedSeconds = seconds;
   const targetSeconds = targetMinutes ? targetMinutes * 60 : null;
@@ -123,8 +131,7 @@ export default function ReadingSession() {
       // Refresh Home recommendations against the new session
       queryClient.invalidateQueries({ queryKey: ["home-recommendations", userId] });
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : String(e));
-      router.back();
+      toast.showError(e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(false);
     }
@@ -165,7 +172,7 @@ export default function ReadingSession() {
       queryClient.invalidateQueries({ queryKey: ["home-recommendations", userId] });
       router.back();
     } catch {
-      toast.show("Could not save page.");
+      toast.showError("Could not save page.");
     }
   };
 
@@ -193,6 +200,9 @@ export default function ReadingSession() {
       <SafeAreaView edges={["top"]} className="flex-1">
         <TopAppBar onBack={() => router.back()} />
 
+        {hasQueryError ? (
+          <QueryError onRetry={handleRetry} />
+        ) : (
         <View className="flex-1 items-center justify-center px-margin-page">
           <View className="mb-6 w-40 aspect-[2/3] rounded-lg overflow-hidden bg-surface-variant">
             {book?.cover_url ? (
@@ -250,6 +260,7 @@ export default function ReadingSession() {
             </Pressable>
           </View>
         </View>
+        )}
       </SafeAreaView>
 
       {/* Summary Modal */}
@@ -360,7 +371,7 @@ export default function ReadingSession() {
         onConfirm={() => router.back()}
       />
 
-      <Toast message={toast.message} onDismiss={toast.dismiss} />
+      <Toast message={toast.message} icon={toast.icon} onDismiss={toast.dismiss} />
     </View>
   );
 }

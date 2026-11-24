@@ -8,6 +8,7 @@ import { searchBooks, getBooksBySubject, buildCoverUrl, extractOpenLibraryId, ty
 import { prefetchCovers } from "../lib/cover-prefetch";
 import { usePullRefresh, REFRESH_TINT, REFRESH_COLORS } from "../lib/use-pull-refresh";
 import TopAppBar from "../components/TopAppBar";
+import QueryError from "../components/QueryError";
 import Icon from "../components/Icon";
 import { SkeletonBlock } from "../components/Skeleton";
 import { Colors } from "../constants/colors";
@@ -57,13 +58,13 @@ export default function BrowseBooks() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  const { data: searchResults, isLoading: searching, refetch: refetchSearch, isRefetching: refetchingSearch } = useQuery({
+  const { data: searchResults, isLoading: searching, refetch: refetchSearch, isRefetching: refetchingSearch, isError: searchIsError, error: searchError } = useQuery({
     queryKey: ["browse-search", debouncedQuery],
     queryFn: () => searchBooks(debouncedQuery, 20),
     enabled: debouncedQuery.length >= 2,
   });
 
-  const { data: subjectResults, isLoading: subjectLoading, refetch: refetchSubject, isRefetching: refetchingSubject } = useQuery({
+  const { data: subjectResults, isLoading: subjectLoading, refetch: refetchSubject, isRefetching: refetchingSubject, isError: subjectIsError, error: subjectError } = useQuery({
     queryKey: ["browse-subject", activeGenre],
     queryFn: () => getBooksBySubject(SUBJECT_MAP[activeGenre] ?? "fiction", 24),
     enabled: !debouncedQuery,
@@ -73,6 +74,13 @@ export default function BrowseBooks() {
     [refetchSearch, refetchSubject],
     refetchingSearch || refetchingSubject
   );
+
+  const hasQueryError = searchIsError || subjectIsError;
+
+  const retryFailedQueries = () => {
+    if (searchError) refetchSearch();
+    if (subjectError) refetchSubject();
+  };
 
   const displayDocs = React.useMemo(
     () => (debouncedQuery ? searchResults : subjectResults) ?? [],
@@ -103,6 +111,9 @@ export default function BrowseBooks() {
           }
         />
 
+        {hasQueryError ? (
+          <QueryError onRetry={retryFailedQueries} />
+        ) : (
         <ScrollView
           className="flex-1 px-margin-page"
           contentContainerStyle={{ paddingBottom: 120, gap: 24 }}
@@ -187,6 +198,7 @@ export default function BrowseBooks() {
             </View>
           ) : null}
         </ScrollView>
+        )}
       </SafeAreaView>
     </View>
   );

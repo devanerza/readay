@@ -17,6 +17,7 @@ import { HomeSkeleton } from "../../components/SkeletonScreens";
 import { SkeletonBlock } from "../../components/Skeleton";
 import { BookCardVertical } from "../../components/BookCard";
 import ConfirmModal from "../../components/ConfirmModal";
+import QueryError from "../../components/QueryError";
 import Icon from "../../components/Icon";
 import { Colors } from "../../constants/colors";
 import { t } from "../../i18n";
@@ -58,38 +59,38 @@ export default function Home() {
   const userId = session?.user.id;
   const [confirmStart, setConfirmStart] = React.useState(false);
 
-  const { data: profile, isLoading: profileLoading, refetch: refetchProfile, isRefetching: refetchingProfile } = useQuery({
+  const { data: profile, isLoading: profileLoading, refetch: refetchProfile, isRefetching: refetchingProfile, isError: profileIsError, error: profileError } = useQuery({
     queryKey: ["profile", userId],
     queryFn: () => getProfile(userId!),
     select: (d) => d ?? { display_name: null },
     enabled: !!userId,
   });
 
-  const { data: stats, isLoading: statsLoading, refetch: refetchStats, isRefetching: refetchingStats } = useQuery({
+  const { data: stats, isLoading: statsLoading, refetch: refetchStats, isRefetching: refetchingStats, isError: statsIsError, error: statsError } = useQuery({
     queryKey: ["reading-stats", userId],
     queryFn: () => getReadingStats(userId!),
     enabled: !!userId,
   });
 
-  const { data: readingItems = [], isLoading: readingLoading, refetch: refetchReading, isRefetching: refetchingReading } = useQuery({
+  const { data: readingItems = [], isLoading: readingLoading, refetch: refetchReading, isRefetching: refetchingReading, isError: readingIsError, error: readingError } = useQuery({
     queryKey: ["all-reading", userId],
     queryFn: () => getAllCurrentlyReading(userId!),
     enabled: !!userId,
   });
 
-  const { data: wantToReadItems = [], isLoading: wantLoading, refetch: refetchWant, isRefetching: refetchingWant } = useQuery({
+  const { data: wantToReadItems = [], isLoading: wantLoading, refetch: refetchWant, isRefetching: refetchingWant, isError: wantIsError, error: wantError } = useQuery({
     queryKey: ["queue-items", userId, "want_to_read"],
     queryFn: () => getQueueItems(userId!, 'want_to_read'),
     enabled: !!userId,
   });
 
-  const { data: scheduleBlocks = [], isLoading: scheduleLoading, refetch: refetchSchedule, isRefetching: refetchingSchedule } = useQuery({
+  const { data: scheduleBlocks = [], isLoading: scheduleLoading, refetch: refetchSchedule, isRefetching: refetchingSchedule, isError: scheduleIsError, error: scheduleError } = useQuery({
     queryKey: ["schedule-blocks", userId],
     queryFn: () => getScheduleBlocks(userId!),
     enabled: !!userId,
   });
 
-  const { data: finishedBooks, isLoading: finishedLoading, refetch: refetchFinished, isRefetching: refetchingFinished } = useQuery({
+  const { data: finishedBooks, isLoading: finishedLoading, refetch: refetchFinished, isRefetching: refetchingFinished, isError: finishedIsError, error: finishedError } = useQuery({
     queryKey: ["queue-items", userId, "finished"],
     queryFn: () => getQueueItems(userId!, 'finished'),
     enabled: !!userId,
@@ -104,7 +105,7 @@ export default function Home() {
     [genreWeights],
   );
 
-  const { data: recommendedItems = [], isLoading: recommendedLoading, refetch: refetchRecommended, isRefetching: refetchingRecommended } = useQuery({
+  const { data: recommendedItems = [], isLoading: recommendedLoading, refetch: refetchRecommended, isRefetching: refetchingRecommended, isError: recommendedIsError, error: recommendedError } = useQuery({
     queryKey: ["home-recommendations", userId, genreSignature],
     queryFn: () => getRecommendations(userId!, genreWeights),
     enabled: !!userId && !!genreSignature,
@@ -126,6 +127,19 @@ export default function Home() {
     [refetchProfile, refetchStats, refetchReading, refetchWant, refetchSchedule, refetchFinished, refetchRecommended],
     refreshing
   );
+
+  const hasQueryError =
+    profileIsError || statsIsError || readingIsError || wantIsError || scheduleIsError || finishedIsError || recommendedIsError;
+
+  const retryFailedQueries = () => {
+    if (profileError) refetchProfile();
+    if (statsError) refetchStats();
+    if (readingError) refetchReading();
+    if (wantError) refetchWant();
+    if (scheduleError) refetchSchedule();
+    if (finishedError) refetchFinished();
+    if (recommendedError) refetchRecommended();
+  };
 
   if (profileLoading || statsLoading || readingLoading || wantLoading || scheduleLoading || finishedLoading) return <HomeSkeleton />;
 
@@ -180,6 +194,9 @@ export default function Home() {
           }
         />
 
+        {hasQueryError ? (
+          <QueryError onRetry={retryFailedQueries} />
+        ) : (
         <ScrollView
           className="flex-1 px-margin-page"
           contentContainerStyle={{ paddingBottom: 120, gap: 32 }}
@@ -484,6 +501,7 @@ export default function Home() {
             </View>
           ) : null}
         </ScrollView>
+        )}
       </SafeAreaView>
 
       <ConfirmModal

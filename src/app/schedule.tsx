@@ -14,6 +14,7 @@ import { usePullRefresh, REFRESH_TINT, REFRESH_COLORS } from "../lib/use-pull-re
 import { useToast } from "../lib/use-toast";
 import Icon from "../components/Icon";
 import Toast from "../components/Toast";
+import QueryError from "../components/QueryError";
 import ConfirmModal from "../components/ConfirmModal";
 import { ScheduleSkeleton } from "../components/SkeletonScreens";
 import { Colors } from "../constants/colors";
@@ -63,7 +64,7 @@ export default function Schedule() {
   const toast = useToast();
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; label: string } | null>(null);
 
-  const { data: blocks, isLoading, refetch: refetchBlocks, isRefetching: refetchingBlocks } = useQuery({
+  const { data: blocks, isLoading, isError: blocksIsError, error: blocksError, refetch: refetchBlocks, isRefetching: refetchingBlocks } = useQuery({
     queryKey: ["schedule-blocks", userId],
     queryFn: () => getScheduleBlocks(userId!),
     enabled: !!userId,
@@ -71,11 +72,18 @@ export default function Schedule() {
 
   const { refreshing: isRefreshing, onRefresh } = usePullRefresh([refetchBlocks], refetchingBlocks);
 
-  const { data: queueItems = [] } = useQuery({
+  const { data: queueItems = [], isError: queueIsError, error: queueError, refetch: refetchQueue } = useQuery({
     queryKey: ["queue-all", userId],
     queryFn: () => getQueueItems(userId!),
     enabled: !!userId && showBookPicker,
   });
+
+  const hasQueryError = blocksIsError || queueIsError;
+
+  const handleRetry = () => {
+    if (blocksError) refetchBlocks();
+    if (queueError) refetchQueue();
+  };
 
   const selectedBook = queueItems.find((q) => q.book_id === form.book_id)?.books ?? null;
 
@@ -118,7 +126,7 @@ export default function Schedule() {
       resetForm();
       resyncReminders();
     },
-    onError: (e) => toast.show(`Could not save schedule block: ${e instanceof Error ? e.message : String(e)}`),
+    onError: (e) => toast.showError(`Could not save schedule block: ${e instanceof Error ? e.message : String(e)}`),
   });
 
   const deleteMutation = useMutation({
@@ -127,7 +135,7 @@ export default function Schedule() {
       queryClient.invalidateQueries({ queryKey: ["schedule-blocks", userId] });
       resyncReminders();
     },
-    onError: (e) => toast.show(`Could not delete schedule block: ${e instanceof Error ? e.message : String(e)}`),
+    onError: (e) => toast.showError(`Could not delete schedule block: ${e instanceof Error ? e.message : String(e)}`),
   });
 
   const resetForm = () => {
@@ -174,6 +182,9 @@ export default function Schedule() {
           </Pressable>
         </View>
 
+        {hasQueryError ? (
+          <QueryError onRetry={handleRetry} />
+        ) : (
         <ScrollView
           className="flex-1 px-margin-page"
           contentContainerStyle={{ paddingBottom: 120, gap: 32 }}
@@ -357,6 +368,7 @@ export default function Schedule() {
             </View>
           )}
         </ScrollView>
+        )}
 
         {/* Book Picker Modal */}
         <Modal visible={showBookPicker} animationType="slide" transparent>
@@ -422,7 +434,7 @@ export default function Schedule() {
         }}
       />
 
-      <Toast message={toast.message} onDismiss={toast.dismiss} />
+      <Toast message={toast.message} icon={toast.icon} onDismiss={toast.dismiss} />
     </View>
   );
 }

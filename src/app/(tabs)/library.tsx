@@ -17,6 +17,7 @@ import TabSwitcher from "../../components/TabSwitcher";
 import EmptyState from "../../components/EmptyState";
 import { LibrarySkeleton } from "../../components/SkeletonScreens";
 import ConfirmModal from "../../components/ConfirmModal";
+import QueryError from "../../components/QueryError";
 import ProgressBar from "../../components/ProgressBar";
 import Toast from "../../components/Toast";
 import Icon from "../../components/Icon";
@@ -41,19 +42,26 @@ export default function Library() {
   const [menuTarget, setMenuTarget] = useState<string | null>(null);
   const toast = useToast();
 
-  const { data: items, isLoading, refetch, isRefetching } = useQuery({
+  const { data: items, isLoading, refetch, isRefetching, isError: itemsIsError, error: itemsError } = useQuery({
     queryKey: ["queue-items", userId, activeTab],
     queryFn: () => getQueueItems(userId!, activeTab === "all" ? undefined : activeTab),
     enabled: !!userId,
   });
 
-  const { data: profile } = useQuery({
+  const { data: profile, refetch: refetchProfile, isError: profileIsError, error: profileError } = useQuery({
     queryKey: ["profile", userId],
     queryFn: () => getProfile(userId!),
     enabled: !!userId,
   });
 
   const { refreshing: isRefreshing, onRefresh } = usePullRefresh([refetch], isRefetching);
+
+  const hasQueryError = itemsIsError || profileIsError;
+
+  const retryFailedQueries = () => {
+    if (itemsError) refetch();
+    if (profileError) refetchProfile();
+  };
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: 'reading' | 'finished' | 'want_to_read' }) =>
@@ -66,7 +74,7 @@ export default function Library() {
         if (item) router.push(`/reading-session?book_id=${item.book_id}`);
       }
     },
-    onError: () => toast.show("Could not update book status."),
+    onError: () => toast.showError("Could not update book status."),
   });
 
   const deleteMutation = useMutation({
@@ -75,7 +83,7 @@ export default function Library() {
       queryClient.invalidateQueries({ queryKey: ["queue-items", userId] });
       queryClient.invalidateQueries({ queryKey: ["all-reading", userId] });
     },
-    onError: () => toast.show("Could not remove book."),
+    onError: () => toast.showError("Could not remove book."),
   });
 
   // Apply genre-weighted ranking to want_to_read items
@@ -108,6 +116,10 @@ export default function Library() {
           }
         />
 
+        {hasQueryError ? (
+          <QueryError onRetry={retryFailedQueries} />
+        ) : (
+        <>
         <TabSwitcher
           tabs={TABS.map(t => ({ key: t.key, label: t.label }))}
           activeKey={activeTab}
@@ -242,6 +254,8 @@ export default function Library() {
             />
           )}
         </ScrollView>
+        </>
+        )}
       </SafeAreaView>
 
       {/* Menu backdrop */}
@@ -264,7 +278,7 @@ export default function Library() {
         }}
       />
 
-      <Toast message={toast.message} onDismiss={toast.dismiss} />
+      <Toast message={toast.message} icon={toast.icon} onDismiss={toast.dismiss} />
     </View>
   );
 }

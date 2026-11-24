@@ -7,10 +7,13 @@ import { getProfile } from "../lib/profiles";
 import { isValidEmail } from "../lib/validation";
 import { t } from "../i18n";
 import Icon from "../components/Icon";
+import Toast from "../components/Toast";
+import { useToast } from "../lib/use-toast";
 import { Colors } from "../constants/colors";
 
 export default function SignInScreen() {
   const router = useRouter();
+  const toast = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -27,21 +30,29 @@ export default function SignInScreen() {
     }
     setLoading(true);
     setError("");
-    const { data, error: authError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    setLoading(false);
-    if (authError) {
-      setError(authError.message);
-    } else {
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (authError) {
+        toast.showError(authError.message);
+        return;
+      }
       const userId = data.user?.id;
       if (!userId) return;
       getProfile(userId)
         .then((profile) => {
           router.replace(profile?.display_name ? "/home" : ("/onboarding" as never));
         })
-        .catch(() => router.replace("/onboarding" as never));
+        .catch(() => {
+          toast.showError(t("common.error"));
+          router.replace("/onboarding" as never);
+        });
+    } catch (err) {
+      toast.showError(err instanceof Error ? err.message : t("common.error"));
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -113,6 +124,8 @@ export default function SignInScreen() {
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      <Toast message={toast.message} icon={toast.icon} onDismiss={toast.dismiss} />
     </View>
   );
 }

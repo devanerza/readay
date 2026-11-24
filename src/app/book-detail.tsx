@@ -12,11 +12,13 @@ import { addToQueue, getCurrentPage, getQueueItemForBook } from "../lib/queue-it
 import { getReadingStats } from "../lib/reading-sessions";
 import { supabase } from "../lib/supabase";
 import { usePullRefresh, REFRESH_TINT, REFRESH_COLORS } from "../lib/use-pull-refresh";
+import { useToast } from "../lib/use-toast";
 import TopAppBar from "../components/TopAppBar";
 import ProgressBar from "../components/ProgressBar";
 import { BookDetailSkeleton } from "../components/SkeletonScreens";
 import ConfirmModal from "../components/ConfirmModal";
 import Toast from "../components/Toast";
+import QueryError from "../components/QueryError";
 import Icon from "../components/Icon";
 import { Colors } from "../constants/colors";
 
@@ -27,10 +29,10 @@ export default function BookDetail() {
   const userId = session?.user.id;
   const queryClient = useQueryClient();
   const [adding, setAdding] = React.useState(false);
-  const [toast, setToast] = React.useState<string | null>(null);
+  const toast = useToast();
   const [confirmStart, setConfirmStart] = React.useState(false);
 
-  const { data: localBook, isLoading: localLoading, refetch: refetchLocalBook, isRefetching: refetchingLocalBook } = useQuery({
+  const { data: localBook, isLoading: localLoading, isError: localIsError, error: localError, refetch: refetchLocalBook, isRefetching: refetchingLocalBook } = useQuery({
     queryKey: ["local-book", book_id || open_library_id],
     queryFn: () => book_id ? getBook(book_id) : getBookByOlId(open_library_id!),
     enabled: !!(book_id || open_library_id),
@@ -38,7 +40,7 @@ export default function BookDetail() {
 
   const olId = open_library_id || localBook?.open_library_id;
 
-  const { data: detail, isLoading: olLoading, refetch: refetchDetail, isRefetching: refetchingDetail } = useQuery({
+  const { data: detail, isLoading: olLoading, error: detailError, refetch: refetchDetail, isRefetching: refetchingDetail } = useQuery({
     queryKey: ["ol-detail", olId],
     queryFn: () => getBookDetails(olId!),
     enabled: !!olId,
@@ -47,7 +49,7 @@ export default function BookDetail() {
   const localBookId = book_id || localBook?.id;
   const cachedPageCount = localBook?.page_count ?? 0;
 
-  const { data: olPageCount } = useQuery({
+  const { data: olPageCount, error: pageCountError, refetch: refetchPageCount } = useQuery({
     queryKey: ["ol-page-count", olId],
     queryFn: () => getWorkPageCount(olId!),
     enabled: !!olId && cachedPageCount === 0,
@@ -71,7 +73,7 @@ export default function BookDetail() {
 
   const pageCount = cachedPageCount || olPageCount || 0;
 
-  const { data: olAuthor } = useQuery({
+  const { data: olAuthor, error: authorError, refetch: refetchAuthor } = useQuery({
     queryKey: ["ol-author", olId],
     queryFn: async () => {
       const names = await getAuthorNames(detail?.authors);
@@ -98,23 +100,33 @@ export default function BookDetail() {
 
   const displayAuthor = localBook?.author ?? olAuthor ?? null;
 
-  const { data: currentPage = 0, refetch: refetchCurrentPage, isRefetching: refetchingCurrentPage } = useQuery({
+  const { data: currentPage = 0, error: currentPageError, refetch: refetchCurrentPage, isRefetching: refetchingCurrentPage } = useQuery({
     queryKey: ["current-page", localBookId, userId],
     queryFn: () => getCurrentPage(localBookId!, userId!),
     enabled: !!localBookId && !!userId,
   });
 
-  const { data: queueItem, refetch: refetchQueueItem, isRefetching: refetchingQueueItem } = useQuery({
+  const { data: queueItem, error: queueError, refetch: refetchQueueItem, isRefetching: refetchingQueueItem } = useQuery({
     queryKey: ["queue-item", localBookId, userId],
     queryFn: () => getQueueItemForBook(localBookId!, userId!),
     enabled: !!localBookId && !!userId,
   });
 
-  const { data: stats, refetch: refetchStats, isRefetching: refetchingStats } = useQuery({
+  const { data: stats, error: statsError, refetch: refetchStats, isRefetching: refetchingStats } = useQuery({
     queryKey: ["reading-stats", userId],
     queryFn: () => getReadingStats(userId!),
     enabled: !!userId,
   });
+
+  const handleRetry = () => {
+    if (localError) refetchLocalBook();
+    if (detailError) refetchDetail();
+    if (pageCountError) refetchPageCount();
+    if (authorError) refetchAuthor();
+    if (currentPageError) refetchCurrentPage();
+    if (queueError) refetchQueueItem();
+    if (statsError) refetchStats();
+  };
 
   const refreshing =
     refetchingLocalBook || refetchingDetail || refetchingCurrentPage || refetchingQueueItem || refetchingStats;
@@ -137,10 +149,10 @@ export default function BookDetail() {
       await addToQueue({ user_id: userId, book_id: bookId });
       queryClient.invalidateQueries({ queryKey: ["local-book", book_id || open_library_id] });
       queryClient.invalidateQueries({ queryKey: ["queue-item"] });
-      setToast("Added to your library");
+      toast.show("Added to your library");
     } catch (e) {
       const msg = e instanceof Error ? e.message : typeof e === 'object' && e ? (e as any).message ?? JSON.stringify(e) : String(e);
-      setToast(`Could not add: ${msg}`);
+      toast.showError(`Could not add: ${msg}`);
     } finally {
       setAdding(false);
     }
@@ -160,6 +172,9 @@ export default function BookDetail() {
           onBack={() => router.back()}
         />
 
+        {localIsError ? (
+          <QueryError onRetry={handleRetry} />
+        ) : (
         <ScrollView
           className="flex-1"
           contentContainerStyle={{ paddingBottom: 120 }}
@@ -282,9 +297,10 @@ export default function BookDetail() {
             </View>
           ) : null}
         </ScrollView>
+        )}
       </SafeAreaView>
 
-      <Toast message={toast} onDismiss={() => setToast(null)} />
+      <Toast message={toast.message} icon={toast.icon} onDismiss={toast.dismiss} />
 
       <ConfirmModal
         visible={confirmStart}

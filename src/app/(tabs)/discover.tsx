@@ -10,6 +10,7 @@ import { searchBooks, getBooksBySubject, buildCoverUrl, extractOpenLibraryId, ty
 import { prefetchCovers } from "../../lib/cover-prefetch";
 import { usePullRefresh, REFRESH_TINT, REFRESH_COLORS } from "../../lib/use-pull-refresh";
 import TopAppBar from "../../components/TopAppBar";
+import QueryError from "../../components/QueryError";
 import Icon from "../../components/Icon";
 import { SkeletonBlock } from "../../components/Skeleton";
 import { Colors } from "../../constants/colors";
@@ -55,19 +56,19 @@ export default function Discover() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  const { data: profile, refetch: refetchProfile, isRefetching: refetchingProfile } = useQuery({
+  const { data: profile, refetch: refetchProfile, isRefetching: refetchingProfile, isError: profileIsError, error: profileError } = useQuery({
     queryKey: ["profile", userId],
     queryFn: () => getProfile(userId!),
     enabled: !!userId,
   });
 
-  const { data: searchResults, isLoading: searching, refetch: refetchSearch, isRefetching: refetchingSearch } = useQuery({
+  const { data: searchResults, isLoading: searching, refetch: refetchSearch, isRefetching: refetchingSearch, isError: searchIsError, error: searchError } = useQuery({
     queryKey: ["ol-search", debouncedQuery],
     queryFn: () => searchBooks(debouncedQuery, 20),
     enabled: debouncedQuery.length >= 2,
   });
 
-  const { data: subjectResults, isLoading: subjectLoading, refetch: refetchSubject, isRefetching: refetchingSubject } = useQuery({
+  const { data: subjectResults, isLoading: subjectLoading, refetch: refetchSubject, isRefetching: refetchingSubject, isError: subjectIsError, error: subjectError } = useQuery({
     queryKey: ["ol-subject", activeGenre],
     queryFn: () => getBooksBySubject(SUBJECT_MAP[activeGenre] ?? "fiction", 20),
     enabled: !debouncedQuery,
@@ -81,7 +82,7 @@ export default function Discover() {
 
   const topGenre = genreEntries[0]?.[0] ?? "fiction";
 
-  const { data: favoriteResults, isLoading: favoriteLoading, refetch: refetchFavorites, isRefetching: refetchingFavorites } = useQuery({
+  const { data: favoriteResults, isLoading: favoriteLoading, refetch: refetchFavorites, isRefetching: refetchingFavorites, isError: favoriteIsError, error: favoriteError } = useQuery({
     queryKey: ["ol-favorites", topGenre],
     queryFn: () => getBooksBySubject(topGenre, 20),
     enabled: !debouncedQuery && !!topGenre && activeGenre === "All Curated",
@@ -94,6 +95,15 @@ export default function Discover() {
     [refetchProfile, refetchSearch, refetchSubject, refetchFavorites],
     refreshing
   );
+
+  const hasQueryError = profileIsError || searchIsError || subjectIsError || favoriteIsError;
+
+  const retryFailedQueries = () => {
+    if (profileError) refetchProfile();
+    if (searchError) refetchSearch();
+    if (subjectError) refetchSubject();
+    if (favoriteError) refetchFavorites();
+  };
 
   const displayDocs = React.useMemo(
     () => (debouncedQuery ? searchResults : subjectResults) ?? [],
@@ -124,6 +134,9 @@ export default function Discover() {
           </Pressable>
         } />
 
+        {hasQueryError ? (
+          <QueryError onRetry={retryFailedQueries} />
+        ) : (
         <ScrollView
           className="flex-1 px-margin-page"
           contentContainerStyle={{ paddingBottom: 120, gap: 32 }}
@@ -351,6 +364,7 @@ export default function Discover() {
             </View>
           )}
         </ScrollView>
+        )}
       </SafeAreaView>
     </View>
   );

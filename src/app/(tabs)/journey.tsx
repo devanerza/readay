@@ -11,6 +11,7 @@ import { getQueueItems } from "../../lib/queue-items";
 import { getWeeklyInsight } from "../../lib/weekly-coach";
 import { usePullRefresh, REFRESH_TINT, REFRESH_COLORS } from "../../lib/use-pull-refresh";
 import TopAppBar from "../../components/TopAppBar";
+import QueryError from "../../components/QueryError";
 import StatTile from "../../components/StatTile";
 import { JourneySkeleton } from "../../components/SkeletonScreens";
 import { BookCardVertical } from "../../components/BookCard";
@@ -61,37 +62,76 @@ export default function Profile() {
   const session = useAuthStore((s) => s.session);
   const userId = session?.user.id;
 
-  const { data: profile, isLoading: profileLoading, refetch: refetchProfile, isRefetching: refetchingProfile } = useQuery({
+  const {
+    data: profile,
+    isLoading: profileLoading,
+    isError: profileError,
+    error: profileErrorObj,
+    refetch: refetchProfile,
+    isRefetching: refetchingProfile,
+  } = useQuery({
     queryKey: ["profile", userId],
     queryFn: () => getProfile(userId!),
     enabled: !!userId,
   });
 
-  const { data: stats, isLoading: statsLoading, refetch: refetchStats, isRefetching: refetchingStats } = useQuery({
+  const {
+    data: stats,
+    isLoading: statsLoading,
+    isError: statsError,
+    error: statsErrorObj,
+    refetch: refetchStats,
+    isRefetching: refetchingStats,
+  } = useQuery({
     queryKey: ["reading-stats", userId],
     queryFn: () => getReadingStats(userId!),
     enabled: !!userId,
   });
 
-  const { data: dailyCounts, refetch: refetchActivity, isRefetching: refetchingActivity } = useQuery({
+  const {
+    data: dailyCounts,
+    isError: activityError,
+    error: activityErrorObj,
+    refetch: refetchActivity,
+    isRefetching: refetchingActivity,
+  } = useQuery({
     queryKey: ["daily-session-counts", userId],
     queryFn: () => getDailySessionCounts(userId!, ACTIVITY_WEEKS),
     enabled: !!userId,
   });
 
-  const { data: insight, isLoading: insightLoading, refetch: refetchInsight, isRefetching: refetchingInsight } = useQuery({
+  const {
+    data: insight,
+    isLoading: insightLoading,
+    isError: insightError,
+    error: insightErrorObj,
+    refetch: refetchInsight,
+    isRefetching: refetchingInsight,
+  } = useQuery({
     queryKey: ["weekly-insight", userId],
     queryFn: () => getWeeklyInsight(userId!),
     enabled: !!userId,
   });
 
-  const { data: finishedBooks, refetch: refetchFinished, isRefetching: refetchingFinished } = useQuery({
+  const {
+    data: finishedBooks,
+    isError: finishedError,
+    error: finishedErrorObj,
+    refetch: refetchFinished,
+    isRefetching: refetchingFinished,
+  } = useQuery({
     queryKey: ["queue-items", userId, "finished"],
     queryFn: () => getQueueItems(userId!, 'finished'),
     enabled: !!userId,
   });
 
-  const { data: targetPerf, refetch: refetchTarget, isRefetching: refetchingTarget } = useQuery({
+  const {
+    data: targetPerf,
+    isError: targetError,
+    error: targetErrorObj,
+    refetch: refetchTarget,
+    isRefetching: refetchingTarget,
+  } = useQuery({
     queryKey: ["target-performance", userId],
     queryFn: () => getTargetPerformance(userId!),
     enabled: !!userId,
@@ -133,6 +173,20 @@ export default function Profile() {
     refreshing
   );
 
+  const anyError =
+    profileError || statsError || activityError || insightError || finishedError || targetError;
+  const queryError =
+    profileErrorObj ?? statsErrorObj ?? activityErrorObj ?? insightErrorObj ?? finishedErrorObj ?? targetErrorObj;
+
+  const retryFailed = () => {
+    if (profileError) void refetchProfile();
+    if (statsError) void refetchStats();
+    if (activityError) void refetchActivity();
+    if (insightError) void refetchInsight();
+    if (finishedError) void refetchFinished();
+    if (targetError) void refetchTarget();
+  };
+
   if (isLoading) return <JourneySkeleton />;
 
   return (
@@ -148,6 +202,9 @@ export default function Profile() {
           </Pressable>
         } />
 
+        {anyError ? (
+          <QueryError message={queryError?.message} onRetry={retryFailed} />
+        ) : (
         <ScrollView
           className="flex-1 px-margin-page"
           contentContainerStyle={{ paddingBottom: 120, gap: 32 }}
@@ -379,6 +436,7 @@ export default function Profile() {
             </View>
           ) : null}
         </ScrollView>
+        )}
       </SafeAreaView>
     </View>
   );

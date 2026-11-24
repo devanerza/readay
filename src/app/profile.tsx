@@ -15,8 +15,12 @@ import {
 } from "../lib/session-notifications";
 import TopAppBar from "../components/TopAppBar";
 import ConfirmModal from "../components/ConfirmModal";
+import QueryError from "../components/QueryError";
+import Toast from "../components/Toast";
 import Icon, { type IconName } from "../components/Icon";
+import { useToast } from "../lib/use-toast";
 import { Colors } from "../constants/colors";
+import { t } from "../i18n";
 
 const PREFERENCE_ROWS: { key: string; icon: IconName; label: string }[] = [
   { key: "reminders", icon: "schedule", label: "Schedule reminders" },
@@ -27,10 +31,16 @@ export default function Settings() {
   const queryClient = useQueryClient();
   const session = useAuthStore((s) => s.session);
   const userId = session?.user.id;
+  const toast = useToast();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
-  const { data: profile } = useQuery({
+  const {
+    data: profile,
+    isError: profileError,
+    error: profileErrorObj,
+    refetch: refetchProfile,
+  } = useQuery({
     queryKey: ["profile", userId],
     queryFn: () => getProfile(userId!),
     enabled: !!userId,
@@ -51,7 +61,10 @@ export default function Settings() {
       if (await ensureNotificationPermission()) {
         await syncBlockReminders(await getScheduleBlocks(userId));
       }
-    } catch {}
+    } catch (err) {
+      setRemindersEnabled(!next);
+      toast.showError(err instanceof Error ? err.message : t("common.error"));
+    }
   };
 
   const handleSignOut = async () => {
@@ -59,7 +72,11 @@ export default function Settings() {
     try {
       await cancelAllReminders();
       await supabase.auth.signOut();
-    } catch {}
+    } catch (err) {
+      toast.showError(err instanceof Error ? err.message : t("common.error"));
+      setSigningOut(false);
+      return;
+    }
     queryClient.clear();
     setConfirmSignOut(false);
     router.replace("/auth" as never);
@@ -74,6 +91,9 @@ export default function Settings() {
       <SafeAreaView edges={["top"]} className="flex-1">
         <TopAppBar title="Profile" onBack={() => router.back()} />
 
+        {profileError ? (
+          <QueryError message={profileErrorObj?.message} onRetry={() => void refetchProfile()} />
+        ) : (
         <ScrollView
           className="flex-1 px-margin-page"
           contentContainerStyle={{ paddingBottom: 120, gap: 32 }}
@@ -139,7 +159,10 @@ export default function Settings() {
             <Text className="font-label-lg text-error">{signingOut ? "Signing out…" : "Sign Out"}</Text>
           </Pressable>
         </ScrollView>
+        )}
       </SafeAreaView>
+
+      <Toast message={toast.message} icon={toast.icon} onDismiss={toast.dismiss} />
 
       <ConfirmModal
         visible={confirmSignOut}
