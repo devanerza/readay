@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { relatedBook } from './related-book';
 import { buildCoverUrl, extractOpenLibraryId, getBooksBySubject, type OLSearchResult } from './open-library';
 import {
   buildTasteProfile,
@@ -23,11 +24,14 @@ type SessionRow = {
   duration_seconds: number;
   pages_read: number;
   date: string;
-  books: { genres: string[] | null; page_count: number | null }[] | null;
+  books:
+    | { genres: string[] | null; page_count: number | null }
+    | { genres: string[] | null; page_count: number | null }[]
+    | null;
 };
 
 type QueueRow = {
-  books: { open_library_id: string | null }[] | null;
+  books: { open_library_id: string | null } | { open_library_id: string | null }[] | null;
 };
 
 function currentWeekKey(now: Date): string {
@@ -59,7 +63,7 @@ export async function getRecommendations(
   ]);
 
   const sessions: TasteSession[] = ((sessionsResult.data ?? []) as unknown as SessionRow[]).map((row) => {
-    const book = row.books?.[0] ?? null;
+    const book = relatedBook(row.books);
     return {
       genres: book?.genres ?? [],
       durationSeconds: row.duration_seconds ?? 0,
@@ -71,7 +75,7 @@ export async function getRecommendations(
 
   const exclude = new Set<string>();
   for (const row of (queueResult.data ?? []) as unknown as QueueRow[]) {
-    const olId = row.books?.[0]?.open_library_id;
+    const olId = relatedBook(row.books)?.open_library_id;
     if (olId) exclude.add(olId);
   }
 
