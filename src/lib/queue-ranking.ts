@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import type { QueueItemWithBook } from './queue-items';
+import { normalizeGenre } from './recommendation-core';
 
 /**
  * Calculate weighted genre match score for a book against user's genre weights.
@@ -7,12 +8,19 @@ import type { QueueItemWithBook } from './queue-items';
  */
 function calculateGenreScore(bookGenres: string[], genreWeights: Record<string, number>): number {
   if (!bookGenres || bookGenres.length === 0) return 0;
-  
+
+  // Normalize affinity keys: weights use canonical genres ("science fiction"),
+  // book genres are often raw ("Sci-Fi"), so a direct lookup misses.
+  const normalizedWeights: Record<string, number> = {};
+  for (const [key, weight] of Object.entries(genreWeights)) {
+    normalizedWeights[normalizeGenre(key)] = weight;
+  }
+
   let totalWeight = 0;
   let matchCount = 0;
   
   for (const genre of bookGenres) {
-    const weight = genreWeights[genre.toLowerCase()];
+    const weight = normalizedWeights[normalizeGenre(genre)];
     if (weight !== undefined) {
       totalWeight += weight;
       matchCount++;
