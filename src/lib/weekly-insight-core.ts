@@ -1,5 +1,6 @@
 import { subDays, startOfWeek, differenceInDays } from 'date-fns';
-import { t } from '../i18n';
+
+export type Translate = (key: string, params?: Record<string, string | number>) => string;
 
 export type WeeklyInsight = {
   narrative: string;
@@ -23,16 +24,20 @@ function pick<T>(arr: T[], seed: number): T {
  * Pure rule-based weekly insight computation (no I/O).
  * Extracted from weekly-coach.ts so it can be unit-tested without Supabase.
  */
-export function computeWeeklyInsight(sessions: SessionRow[], today: Date = new Date()): WeeklyInsight {
+export function computeWeeklyInsight(
+  sessions: SessionRow[],
+  today: Date = new Date(),
+  translate: Translate,
+): WeeklyInsight {
   const weekStart = startOfWeek(today, { weekStartsOn: 1 });
   const lastWeekStart = subDays(weekStart, 7);
 
   if (!sessions || sessions.length === 0) {
     return {
-      narrative: t('coach.noSessionsNarrative'),
+      narrative: translate('coach.noSessionsNarrative'),
       consistencyScore: 0,
       streakDays: 0,
-      recommendation: t('coach.noSessionsRecommendation'),
+      recommendation: translate('coach.noSessionsRecommendation'),
       weekTotalMinutes: 0,
       trend: 'stable',
     };
@@ -64,33 +69,33 @@ export function computeWeeklyInsight(sessions: SessionRow[], today: Date = new D
 
   const narrativeTemplates = {
     up: [
-      t('coach.narrativeUp1', {
+      translate('coach.narrativeUp1', {
         minutes: thisWeekMinutes,
         lastMinutes: lastWeekMinutes,
-        consistency: t(consistencyScore >= 50 ? 'coach.consistencyGrowing' : 'coach.keepShowingUp'),
+        consistency: translate(consistencyScore >= 50 ? 'coach.consistencyGrowing' : 'coach.keepShowingUp'),
       }),
-      t('coach.narrativeUp2', {
+      translate('coach.narrativeUp2', {
         minutes: thisWeekMinutes,
         days: daysReadThisWeek,
         delta: thisWeekMinutes - lastWeekMinutes,
       }),
     ],
     down: [
-      t('coach.narrativeDown1', {
+      translate('coach.narrativeDown1', {
         minutes: thisWeekMinutes,
         lastMinutes: lastWeekMinutes,
       }),
-      t('coach.narrativeDown2', {
+      translate('coach.narrativeDown2', {
         minutes: thisWeekMinutes,
         lastMinutes: lastWeekMinutes,
       }),
     ],
     stable: [
-      t('coach.narrativeStable1', {
+      translate('coach.narrativeStable1', {
         minutes: thisWeekMinutes,
         lastMinutes: lastWeekMinutes,
       }),
-      t('coach.narrativeStable2', {
+      translate('coach.narrativeStable2', {
         minutes: thisWeekMinutes,
       }),
     ],
@@ -98,16 +103,16 @@ export function computeWeeklyInsight(sessions: SessionRow[], today: Date = new D
 
   const recommendationTemplates = {
     high: [
-      t('coach.recommendationHigh1'),
-      t('coach.recommendationHigh2'),
+      translate('coach.recommendationHigh1'),
+      translate('coach.recommendationHigh2'),
     ],
     medium: [
-      t('coach.recommendationMedium1'),
-      t('coach.recommendationMedium2'),
+      translate('coach.recommendationMedium1'),
+      translate('coach.recommendationMedium2'),
     ],
     low: [
-      t('coach.recommendationLow1'),
-      t('coach.recommendationLow2'),
+      translate('coach.recommendationLow1'),
+      translate('coach.recommendationLow2'),
     ],
   };
 

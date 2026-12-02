@@ -1,5 +1,6 @@
 import { startOfWeek, format } from 'date-fns';
 import { supabase } from './supabase';
+import { t } from '../i18n';
 import { computeWeeklyInsight, type WeeklyInsight } from './weekly-insight-core';
 
 export type { WeeklyInsight, SessionRow } from './weekly-insight-core';
@@ -17,7 +18,7 @@ export async function generateWeeklyInsight(userId: string): Promise<WeeklyInsig
     .gte('date', lastWeekStart.toISOString())
     .order('date', { ascending: true });
 
-  return computeWeeklyInsight(sessions ?? [], today);
+  return computeWeeklyInsight(sessions ?? [], today, (key, params) => t(key as Parameters<typeof t>[0], params));
 }
 
 /**
