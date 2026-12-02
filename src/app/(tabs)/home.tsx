@@ -111,7 +111,7 @@ export default function Home() {
   const { data: recommendedItems = [], isLoading: recommendedLoading, refetch: refetchRecommended, isRefetching: refetchingRecommended, isError: recommendedIsError, error: recommendedError } = useQuery({
     queryKey: ["home-recommendations", userId, genreSignature],
     queryFn: () => getRecommendations(userId!, genreWeights),
-    enabled: !!userId && !!genreSignature,
+    enabled: !!userId,
   });
 
   React.useEffect(() => {

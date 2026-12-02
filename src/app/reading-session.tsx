@@ -8,7 +8,6 @@ import { createReadingSession, updateSessionPages } from "../lib/reading-session
 import { getBook } from "../lib/books";
 import { getCurrentPage, updateCurrentPage, getQueueItemForBook, updateQueueItemStatus } from "../lib/queue-items";
 import { startSessionTimer, stopSessionTimer, pauseSessionTimer, resumeSessionTimer } from "../lib/session-notifications";
-import { recalculateGenreWeights } from "../lib/genre-weights";
 import { invalidateWeeklyInsight } from "../lib/weekly-coach";
 import { useAuthStore } from "../stores/auth-store";
 import { useToast } from "../lib/use-toast";
@@ -123,14 +122,12 @@ export default function ReadingSession() {
       setSavedSessionId(id);
       setShowSummary(true);
       
-      // Trigger genre weight recalculation (async, non-blocking)
-      recalculateGenreWeights(userId);
-      
       // Invalidate weekly insight cache
       invalidateWeeklyInsight(userId);
 
       // Refresh Home recommendations against the new session
       queryClient.invalidateQueries({ queryKey: ["home-recommendations", userId] });
+      queryClient.invalidateQueries({ queryKey: ["taste-profile", userId] });
     } catch (e) {
       toast.showError(e instanceof Error ? e.message : String(e));
     } finally {
