@@ -8,6 +8,7 @@ import { useAuthStore } from "../../stores/auth-store";
 import { getQueueItems, updateQueueItemStatus, deleteQueueItem } from "../../lib/queue-items";
 import { getProfile } from "../../lib/profiles";
 import { reRankQueue } from "../../lib/queue-ranking";
+import { getTasteProfile } from "../../lib/taste-profile";
 import { toCoverThumbUrl } from "../../lib/open-library";
 import { prefetchCovers } from "../../lib/cover-prefetch";
 import { usePullRefresh, REFRESH_TINT, REFRESH_COLORS } from "../../lib/use-pull-refresh";
@@ -53,7 +54,18 @@ export default function Library() {
     enabled: !!userId,
   });
 
-  const { refreshing: isRefreshing, onRefresh } = usePullRefresh([refetch], isRefetching);
+  const genreWeights = React.useMemo(() => profile?.genre_weights ?? {}, [profile]);
+  const genreSignature = React.useMemo(
+    () => Object.entries(genreWeights).sort(([a], [b]) => a.localeCompare(b)).map(([g, w]) => `${g}:${w}`).join("|"),
+    [genreWeights],
+  );
+  const { data: tasteProfile, refetch: refetchTaste } = useQuery({
+    queryKey: ["taste-profile", userId, genreSignature],
+    queryFn: () => getTasteProfile(userId!, genreWeights),
+    enabled: !!userId && profile !== undefined,
+  });
+
+  const { refreshing: isRefreshing, onRefresh } = usePullRefresh([refetch, refetchTaste], isRefetching);
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: 'reading' | 'finished' | 'want_to_read' }) =>
@@ -80,9 +92,9 @@ export default function Library() {
 
   // Apply genre-weighted ranking to want_to_read items
   const rawItems = items ?? [];
-  const filteredItems = 
-    activeTab === "want_to_read" && profile?.genre_weights
-      ? reRankQueue(rawItems, profile.genre_weights)
+  const filteredItems =
+    activeTab === "want_to_read"
+      ? reRankQueue(rawItems, tasteProfile?.affinity ?? genreWeights)
       : rawItems;
 
   const getNextStatus = (current: string): { status: 'reading' | 'finished' | 'want_to_read'; label: string } | null => {
