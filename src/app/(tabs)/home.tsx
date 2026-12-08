@@ -104,10 +104,10 @@ export default function Home() {
     [genreWeights],
   );
 
-  const { data: recommendedItems = [], isLoading: recommendedLoading, refetch: refetchRecommended, isRefetching: refetchingRecommended } = useQuery({
+  const { data: recommendedItems = [], isLoading: recommendedLoading, isError, refetch: refetchRecommended, isRefetching: refetchingRecommended } = useQuery({
     queryKey: ["home-recommendations", userId, genreSignature],
     queryFn: () => getRecommendations(userId!, genreWeights),
-    enabled: !!userId && !!genreSignature,
+    enabled: !!userId,
   });
 
   React.useEffect(() => {
@@ -360,6 +360,17 @@ export default function Home() {
                   </View>
                 ))}
               </ScrollView>
+            ) : isError ? (
+              <View className="rounded-[24px] bg-surface-container-low p-8 items-center gap-3">
+                <Icon name="info" size={40} color={Colors.outline} />
+                <Text className="font-title-lg text-on-surface text-center">{t("home.recommendationsErrorTitle")}</Text>
+                <Text className="font-body-md text-on-surface-variant text-center">
+                  {t("home.recommendationsErrorBody")}
+                </Text>
+                <Pressable onPress={() => refetchRecommended()}>
+                  <Text className="text-primary font-label-md mt-2">{t("common.retry")}</Text>
+                </Pressable>
+              </View>
             ) : recommendedItems.length > 0 ? (
               <ScrollView
                 horizontal

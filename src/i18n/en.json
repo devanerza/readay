@@ -27,6 +27,8 @@
   "home.recommendedForYou": "Recommended for You",
   "home.recommendationsEmptyTitle": "No recommendations yet",
   "home.recommendationsEmptyBody": "Log a few reading sessions and we'll find books that fit you.",
+  "home.recommendationsErrorTitle": "Couldn't load recommendations",
+  "home.recommendationsErrorBody": "Something went wrong. Please try again.",
 
   "profile.title": "Profile",
   "profile.genres": "Genre Preferences",

@@ -12,6 +12,12 @@ export type ReadingSession = {
   created_at: string;
 };
 
+type CompletionRow = {
+  book_id: string;
+  pages_read: number;
+  books: { page_count: number | null } | { page_count: number | null }[] | null;
+};
+
 export type ReadingStats = {
   totalMinutes: number;
   totalPages: number;
@@ -54,8 +60,8 @@ export async function getReadingStats(userId: string): Promise<ReadingStats> {
     .eq('user_id', userId);
 
   const pagesByBook = new Map<string, { read: number; total: number | null }>();
-  for (const row of completionRows ?? []) {
-    const entry = pagesByBook.get(row.book_id) ?? { read: 0, total: row.books?.[0]?.page_count ?? null };
+  for (const row of (completionRows ?? []) as unknown as CompletionRow[]) {
+    const entry = pagesByBook.get(row.book_id) ?? { read: 0, total: relatedBook(row.books)?.page_count ?? null };
     entry.read += row.pages_read ?? 0;
     pagesByBook.set(row.book_id, entry);
   }

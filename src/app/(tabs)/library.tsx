@@ -1,13 +1,14 @@
 import React, { useState } from "react";
-import { View, Text, ScrollView, Pressable, RefreshControl } from "react-native";
+import { View, Text, ScrollView, Pressable, RefreshControl, TextInput } from "react-native";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "../../stores/auth-store";
 import { getQueueItems, updateQueueItemStatus, deleteQueueItem } from "../../lib/queue-items";
 import { getProfile } from "../../lib/profiles";
 import { reRankQueue } from "../../lib/queue-ranking";
+import { getTasteProfile } from "../../lib/taste-profile";
 import { toCoverThumbUrl } from "../../lib/open-library";
 import { prefetchCovers } from "../../lib/cover-prefetch";
 import { usePullRefresh, REFRESH_TINT, REFRESH_COLORS } from "../../lib/use-pull-refresh";
@@ -39,7 +40,20 @@ export default function Library() {
   const [activeTab, setActiveTab] = useState<TabKey>("all");
   const [removeTarget, setRemoveTarget] = useState<{ id: string; title: string } | null>(null);
   const [menuTarget, setMenuTarget] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const searchInputRef = React.useRef<TextInput>(null);
   const toast = useToast();
+
+  // Home's search button deep-links here with ?focus=search -> put the cursor
+  // in the search field (the field used to be missing, making that a dead end).
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  useFocusEffect(
+    React.useCallback(() => {
+      if (focus !== "search") return;
+      const timer = setTimeout(() => searchInputRef.current?.focus(), 350);
+      return () => clearTimeout(timer);
+    }, [focus])
+  );
 
   const { data: items, isLoading, refetch, isRefetching } = useQuery({
     queryKey: ["queue-items", userId, activeTab],
@@ -53,7 +67,18 @@ export default function Library() {
     enabled: !!userId,
   });
 
-  const { refreshing: isRefreshing, onRefresh } = usePullRefresh([refetch], isRefetching);
+  const genreWeights = React.useMemo(() => profile?.genre_weights ?? {}, [profile]);
+  const genreSignature = React.useMemo(
+    () => Object.entries(genreWeights).sort(([a], [b]) => a.localeCompare(b)).map(([g, w]) => `${g}:${w}`).join("|"),
+    [genreWeights],
+  );
+  const { data: tasteProfile, refetch: refetchTaste } = useQuery({
+    queryKey: ["taste-profile", userId, genreSignature],
+    queryFn: () => getTasteProfile(userId!, genreWeights),
+    enabled: !!userId && profile !== undefined,
+  });
+
+  const { refreshing: isRefreshing, onRefresh } = usePullRefresh([refetch, refetchTaste], isRefetching);
 
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: 'reading' | 'finished' | 'want_to_read' }) =>
@@ -80,10 +105,19 @@ export default function Library() {
 
   // Apply genre-weighted ranking to want_to_read items
   const rawItems = items ?? [];
-  const filteredItems = 
+  const rankedItems =
     activeTab === "want_to_read" && profile?.genre_weights
       ? reRankQueue(rawItems, profile.genre_weights)
       : rawItems;
+
+  const trimmedQuery = query.trim().toLowerCase();
+  const filteredItems = trimmedQuery
+    ? rankedItems.filter((item) => {
+        const title = item.books?.title?.toLowerCase() ?? "";
+        const author = item.books?.author?.toLowerCase() ?? "";
+        return title.includes(trimmedQuery) || author.includes(trimmedQuery);
+      })
+    : rankedItems;
 
   const getNextStatus = (current: string): { status: 'reading' | 'finished' | 'want_to_read'; label: string } | null => {
     if (current === "want_to_read") return { status: "reading", label: "Start Reading" };
