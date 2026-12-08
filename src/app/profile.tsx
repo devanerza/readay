@@ -1,11 +1,13 @@
 import React, { useState } from "react";
-import { View, Text, ScrollView, Pressable } from "react-native";
+import { View, Text, ScrollView, Pressable, Alert } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import * as ImagePicker from "expo-image-picker";
+import { Image } from "expo-image";
 import { useAuthStore } from "../stores/auth-store";
 import { usePreferencesStore } from "../stores/preferences-store";
-import { getProfile } from "../lib/profiles";
+import { getProfile, uploadAvatar } from "../lib/profiles";
 import { supabase } from "../lib/supabase";
 import { getScheduleBlocks } from "../lib/schedule-blocks";
 import {
@@ -34,6 +36,7 @@ export default function Settings() {
   const toast = useToast();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   const {
     data: profile,
@@ -45,6 +48,40 @@ export default function Settings() {
     queryFn: () => getProfile(userId!),
     enabled: !!userId,
   });
+
+  const handlePickAvatar = async () => {
+    if (!userId || uploadingAvatar) return;
+    try {
+      const { granted } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!granted) {
+        Alert.alert(
+          "Permission needed",
+          "Allow photo access to choose a profile picture."
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
+      if (result.canceled || !result.assets?.[0]?.uri) return;
+
+      setUploadingAvatar(true);
+      const publicUrl = await uploadAvatar(userId, result.assets[0].uri);
+      if (!publicUrl) {
+        Alert.alert("Upload failed", "Couldn't update your profile picture.");
+        return;
+      }
+      await refetchProfile();
+    } catch {
+      Alert.alert("Upload failed", "Couldn't update your profile picture.");
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
 
   const remindersEnabled = usePreferencesStore((s) => s.remindersEnabled);
   const setRemindersEnabled = usePreferencesStore((s) => s.setRemindersEnabled);
@@ -101,11 +138,26 @@ export default function Settings() {
         >
           {/* Account */}
           <View className="flex-row items-center gap-4 bg-surface-container-low rounded-2xl p-5">
-            <View className="w-14 h-14 rounded-full bg-primary items-center justify-center">
-              <Text className="font-display text-xl text-on-primary">
-                {(profile?.display_name ?? "R")[0].toUpperCase()}
-              </Text>
-            </View>
+            <Pressable
+              onPress={handlePickAvatar}
+              disabled={uploadingAvatar}
+              accessibilityRole="button"
+              accessibilityLabel="Change profile picture"
+              className="w-14 h-14 rounded-full bg-primary items-center justify-center overflow-hidden"
+              style={uploadingAvatar ? { opacity: 0.6 } : undefined}
+            >
+              {profile?.avatar_url ? (
+                <Image
+                  source={{ uri: profile.avatar_url }}
+                  style={{ width: "100%", height: "100%" }}
+                  contentFit="cover"
+                />
+              ) : (
+                <Text className="font-display text-xl text-on-primary">
+                  {(profile?.display_name ?? "R")[0].toUpperCase()}
+                </Text>
+              )}
+            </Pressable>
             <View className="flex-1 gap-0.5">
               <Text className="font-title-lg text-on-surface">{profile?.display_name ?? "Reader"}</Text>
               <Text className="font-body-md text-on-surface-variant" numberOfLines={1}>

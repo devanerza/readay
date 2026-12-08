@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { View, Text, ScrollView, Pressable, RefreshControl } from "react-native";
+import { View, Text, ScrollView, Pressable, RefreshControl, TextInput } from "react-native";
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
+import { useRouter, useLocalSearchParams, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "../../stores/auth-store";
@@ -42,6 +42,8 @@ export default function Library() {
   const [activeTab, setActiveTab] = useState<TabKey>("all");
   const [removeTarget, setRemoveTarget] = useState<{ id: string; title: string } | null>(null);
   const [menuTarget, setMenuTarget] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const searchInputRef = React.useRef<TextInput>(null);
   const toast = useToast();
 
   const { data: items, isLoading, refetch, isRefetching, isError: itemsIsError, error: itemsError } = useQuery({
@@ -101,10 +103,19 @@ export default function Library() {
 
   // Apply genre-weighted ranking to want_to_read items
   const rawItems = items ?? [];
-  const filteredItems =
-    activeTab === "want_to_read"
-      ? reRankQueue(rawItems, tasteProfile?.affinity ?? genreWeights)
+  const rankedItems =
+    activeTab === "want_to_read" && profile?.genre_weights
+      ? reRankQueue(rawItems, profile.genre_weights)
       : rawItems;
+
+  const trimmedQuery = query.trim().toLowerCase();
+  const filteredItems = trimmedQuery
+    ? rankedItems.filter((item) => {
+        const title = item.books?.title?.toLowerCase() ?? "";
+        const author = item.books?.author?.toLowerCase() ?? "";
+        return title.includes(trimmedQuery) || author.includes(trimmedQuery);
+      })
+    : rankedItems;
 
   const getNextStatus = (current: string): { status: 'reading' | 'finished' | 'want_to_read'; label: string } | null => {
     if (current === "want_to_read") return { status: "reading", label: t('sessionTracker.start') };
