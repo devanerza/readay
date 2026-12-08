@@ -11,6 +11,7 @@ import {
   type RecommendationCandidate,
   type TasteSession,
 } from '../src/lib/recommendation-core.ts';
+import { relatedBook } from '../src/lib/related-book.ts';
 
 let pass = 0;
 let fail = 0;
@@ -111,6 +112,64 @@ console.log('\n7) exploration pick is deterministic and avoids read genres');
   check('same seed gives same genre', first === second);
   check('returns null when every option is read', first === null);
   check('unread genres yield a pick', pickExplorationGenre(new Set(['mystery']), 'user-1:2026-11-16') !== null);
+}
+
+console.log('\n8) to-one relation normalisation');
+{
+  const single = { a: 1 };
+  check('single object returned as-is', relatedBook(single) === single);
+  const first = { a: 1 };
+  check('single-element array returns first element', relatedBook([first]) === first);
+  check('empty array returns null', relatedBook([]) === null);
+  check('null returns null', relatedBook(null) === null);
+  check('undefined returns null', relatedBook(undefined) === null);
+}
+
+console.log('\n9) 30-day half-life: recent sessions outweigh stale ones');
+{
+  const thirtyDaysBefore = new Date(NOW.getTime() - 30 * 86_400_000);
+  const sessions: TasteSession[] = [
+    { genres: ['Fantasy'], durationSeconds: 3600, pagesRead: 300, pageCount: 300, date: NOW.toISOString() },
+    { genres: ['History'], durationSeconds: 3600, pagesRead: 300, pageCount: 300, date: thirtyDaysBefore.toISOString() },
+  ];
+  const profile = buildTasteProfile({}, sessions, NOW);
+  const fantasy = profile.affinity.fantasy;
+  const history = profile.affinity.history;
+  const ratio = fantasy / history;
+  check('recent session outweighs one exactly 30 days stale', fantasy > history, `${fantasy} vs ${history}`);
+  check('affinity ratio ~2 (30-day half-life)', ratio >= 1.8 && ratio <= 2.2, `${ratio}`);
+}
+
+console.log('\n10) behaviour flips the ranking of the same candidates');
+{
+  const fantasyCandidate = candidate({ subjects: ['Fantasy'] });
+  const historyCandidate = candidate({ subjects: ['History'] });
+  const fantasyReader: TasteSession[] = [
+    { genres: ['Fantasy'], durationSeconds: 3600, pagesRead: 300, pageCount: 300, date: NOW.toISOString() },
+  ];
+  const historyReader: TasteSession[] = [
+    { genres: ['History'], durationSeconds: 3600, pagesRead: 300, pageCount: 300, date: NOW.toISOString() },
+  ];
+  const profileA = buildTasteProfile({}, fantasyReader, NOW);
+  const profileB = buildTasteProfile({}, historyReader, NOW);
+  const fantasyOnA = scoreCandidate(fantasyCandidate, profileA);
+  const historyOnA = scoreCandidate(historyCandidate, profileA);
+  const fantasyOnB = scoreCandidate(fantasyCandidate, profileB);
+  const historyOnB = scoreCandidate(historyCandidate, profileB);
+  check('fantasy reader ranks fantasy candidate higher', fantasyOnA > historyOnA, `${fantasyOnA} vs ${historyOnA}`);
+  check('history reader ranks history candidate higher', historyOnB > fantasyOnB, `${historyOnB} vs ${fantasyOnB}`);
+}
+
+console.log('\n11) mmrSelect is safe when the limit exceeds the pool');
+{
+  type Item = RecommendationCandidate & { score: number };
+  const items: Item[] = [
+    { ...candidate({ key: 'a', openLibraryId: 'a' }), score: 0.9 },
+    { ...candidate({ key: 'b', openLibraryId: 'b' }), score: 0.8 },
+  ];
+  const picked = mmrSelect(items, 5, 0.7);
+  check('returns all pool items when limit exceeds pool', picked.length === 2, `${picked.length}`);
+  check('no duplicates', new Set(picked.map((p) => p.key)).size === picked.length, picked.map((p) => p.key).join(','));
 }
 
 console.log(`\n${pass} passed, ${fail} failed\n`);

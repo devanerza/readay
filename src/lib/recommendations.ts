@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { relatedBook } from './related-book';
 import { buildCoverUrl, extractOpenLibraryId, getBooksBySubject, type OLSearchResult } from './open-library';
 import {
   buildTasteProfile,
@@ -7,8 +8,8 @@ import {
   scoreCandidate,
   toSubjectQuery,
   type RecommendationCandidate,
-  type TasteSession,
 } from './recommendation-core';
+import { fetchTasteSessions } from './taste-profile';
 
 export type RecommendedBook = {
   key: string;
@@ -18,16 +19,8 @@ export type RecommendedBook = {
   cover_url: string | null;
 };
 
-type SessionRow = {
-  book_id: string;
-  duration_seconds: number;
-  pages_read: number;
-  date: string;
-  books: { genres: string[] | null; page_count: number | null }[] | null;
-};
-
 type QueueRow = {
-  books: { open_library_id: string | null }[] | null;
+  books: { open_library_id: string | null } | { open_library_id: string | null }[] | null;
 };
 
 function currentWeekKey(now: Date): string {
@@ -45,33 +38,17 @@ export async function getRecommendations(
   genreWeights: Record<string, number>,
   limit = 8,
 ): Promise<RecommendedBook[]> {
-  const [sessionsResult, queueResult] = await Promise.all([
-    supabase
-      .from('reading_sessions')
-      .select('book_id, duration_seconds, pages_read, date, books(genres, page_count)')
-      .eq('user_id', userId)
-      .order('date', { ascending: false })
-      .limit(200),
+  const [sessions, queueResult] = await Promise.all([
+    fetchTasteSessions(userId),
     supabase
       .from('queue_items')
       .select('books(open_library_id)')
       .eq('user_id', userId),
   ]);
 
-  const sessions: TasteSession[] = ((sessionsResult.data ?? []) as unknown as SessionRow[]).map((row) => {
-    const book = row.books?.[0] ?? null;
-    return {
-      genres: book?.genres ?? [],
-      durationSeconds: row.duration_seconds ?? 0,
-      pagesRead: row.pages_read ?? 0,
-      pageCount: book?.page_count ?? null,
-      date: row.date,
-    };
-  });
-
   const exclude = new Set<string>();
   for (const row of (queueResult.data ?? []) as unknown as QueueRow[]) {
-    const olId = row.books?.[0]?.open_library_id;
+    const olId = relatedBook(row.books)?.open_library_id;
     if (olId) exclude.add(olId);
   }
 
