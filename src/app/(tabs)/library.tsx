@@ -18,16 +18,18 @@ import TabSwitcher from "../../components/TabSwitcher";
 import EmptyState from "../../components/EmptyState";
 import { LibrarySkeleton } from "../../components/SkeletonScreens";
 import ConfirmModal from "../../components/ConfirmModal";
+import QueryError from "../../components/QueryError";
 import ProgressBar from "../../components/ProgressBar";
 import Toast from "../../components/Toast";
 import Icon from "../../components/Icon";
 import { Colors } from "../../constants/colors";
+import { t, tDynamic } from "../../i18n";
 
 const TABS = [
-  { key: "all", label: "All" },
-  { key: "want_to_read", label: "Want to Read" },
-  { key: "reading", label: "Reading" },
-  { key: "finished", label: "Finished" },
+  { key: "all" },
+  { key: "want_to_read" },
+  { key: "reading" },
+  { key: "finished" },
 ] as const;
 
 type TabKey = typeof TABS[number]["key"];
@@ -44,24 +46,13 @@ export default function Library() {
   const searchInputRef = React.useRef<TextInput>(null);
   const toast = useToast();
 
-  // Home's search button deep-links here with ?focus=search -> put the cursor
-  // in the search field (the field used to be missing, making that a dead end).
-  const { focus } = useLocalSearchParams<{ focus?: string }>();
-  useFocusEffect(
-    React.useCallback(() => {
-      if (focus !== "search") return;
-      const timer = setTimeout(() => searchInputRef.current?.focus(), 350);
-      return () => clearTimeout(timer);
-    }, [focus])
-  );
-
-  const { data: items, isLoading, refetch, isRefetching } = useQuery({
+  const { data: items, isLoading, refetch, isRefetching, isError: itemsIsError, error: itemsError } = useQuery({
     queryKey: ["queue-items", userId, activeTab],
     queryFn: () => getQueueItems(userId!, activeTab === "all" ? undefined : activeTab),
     enabled: !!userId,
   });
 
-  const { data: profile } = useQuery({
+  const { data: profile, refetch: refetchProfile, isError: profileIsError, error: profileError } = useQuery({
     queryKey: ["profile", userId],
     queryFn: () => getProfile(userId!),
     enabled: !!userId,
@@ -80,6 +71,13 @@ export default function Library() {
 
   const { refreshing: isRefreshing, onRefresh } = usePullRefresh([refetch, refetchTaste], isRefetching);
 
+  const hasQueryError = itemsIsError || profileIsError;
+
+  const retryFailedQueries = () => {
+    if (itemsError) refetch();
+    if (profileError) refetchProfile();
+  };
+
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: 'reading' | 'finished' | 'want_to_read' }) =>
       updateQueueItemStatus(id, status),
@@ -91,7 +89,7 @@ export default function Library() {
         if (item) router.push(`/reading-session?book_id=${item.book_id}`);
       }
     },
-    onError: () => toast.show("Could not update book status."),
+    onError: () => toast.showError(t('library.error.updateStatus')),
   });
 
   const deleteMutation = useMutation({
@@ -100,7 +98,7 @@ export default function Library() {
       queryClient.invalidateQueries({ queryKey: ["queue-items", userId] });
       queryClient.invalidateQueries({ queryKey: ["all-reading", userId] });
     },
-    onError: () => toast.show("Could not remove book."),
+    onError: () => toast.showError(t('library.error.removeBook')),
   });
 
   // Apply genre-weighted ranking to want_to_read items
@@ -120,9 +118,9 @@ export default function Library() {
     : rankedItems;
 
   const getNextStatus = (current: string): { status: 'reading' | 'finished' | 'want_to_read'; label: string } | null => {
-    if (current === "want_to_read") return { status: "reading", label: "Start Reading" };
-    if (current === "reading") return { status: "finished", label: "Mark Finished" };
-    if (current === "finished") return { status: "want_to_read", label: "Move to Want to Read" };
+    if (current === "want_to_read") return { status: "reading", label: t('sessionTracker.start') };
+    if (current === "reading") return { status: "finished", label: t('library.action.markFinished') };
+    if (current === "finished") return { status: "want_to_read", label: t('library.action.moveToWantToRead') };
     return null;
   };
 
@@ -132,18 +130,22 @@ export default function Library() {
     <View className="flex-1 bg-surface">
       <SafeAreaView edges={["top"]} className="flex-1">
         <TopAppBar
-          title="Library"
+          title={t('library.title')}
           rightSlot={
             <Pressable onPress={() => router.push("/profile" as never)} className="w-9 h-9 rounded-full bg-primary items-center justify-center active:opacity-80">
               <Text className="font-display text-sm text-on-primary">
-                {(profile?.display_name ?? "R")[0].toUpperCase()}
+                {(profile?.display_name ?? t('library.avatarFallback'))[0].toUpperCase()}
               </Text>
             </Pressable>
           }
         />
 
+        {hasQueryError ? (
+          <QueryError onRetry={retryFailedQueries} />
+        ) : (
+        <>
         <TabSwitcher
-          tabs={TABS.map(t => ({ key: t.key, label: t.label }))}
+          tabs={TABS.map((tab) => ({ key: tab.key, label: tDynamic(`library.status.${tab.key}`) }))}
           activeKey={activeTab}
           onSelect={(key) => setActiveTab(key as TabKey)}
         />
@@ -186,7 +188,7 @@ export default function Library() {
                   <View className="flex-1 gap-1 justify-between">
                     <View>
                       <Text className="font-title-lg text-surface" numberOfLines={2}>
-                        {item.books?.title ?? "Unknown"}
+                        {item.books?.title ?? t('common.unknown')}
                       </Text>
                       <Text className="text-caption text-surface-variant italic">
                         {item.books?.author ?? ""}
@@ -205,7 +207,7 @@ export default function Library() {
                       ) : null}
                       {item.status === "finished" ? (
                         <View className="mt-1">
-                          <Text className="text-caption text-primary font-label-md">✓ Finished</Text>
+                          <Text className="text-caption text-primary font-label-md">✓ {t('library.status.finished')}</Text>
                         </View>
                       ) : null}
                     </View>
@@ -217,7 +219,7 @@ export default function Library() {
                           onPress={() => router.push(`/reading-session?book_id=${item.book_id}`)}
                           className="flex-1 py-2 bg-surface rounded-full active:opacity-80 items-center"
                         >
-                          <Text className="text-primary font-label-md text-xs">Resume</Text>
+                          <Text className="text-primary font-label-md text-xs">{t('library.action.resume')}</Text>
                         </Pressable>
                       ) : next ? (
                         <Pressable
@@ -249,18 +251,18 @@ export default function Library() {
                         className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-variant"
                       >
                         <Icon name="check_circle" size={18} color={Colors.primary} />
-                        <Text className="font-body-md text-on-surface text-sm">Mark as Read</Text>
+                        <Text className="font-body-md text-on-surface text-sm">{t('library.action.markAsRead')}</Text>
                       </Pressable>
                     )}
                     <Pressable
                       onPress={() => {
                         setMenuTarget(null);
-                        setRemoveTarget({ id: item.id, title: item.books?.title ?? "this book" });
+                        setRemoveTarget({ id: item.id, title: item.books?.title ?? t('library.fallback.thisBook') });
                       }}
                       className="flex-row items-center gap-3 px-4 py-3 active:bg-surface-variant"
                     >
                       <Icon name="delete" size={18} color={Colors.error} />
-                      <Text className="font-body-md text-error text-sm">Remove</Text>
+                      <Text className="font-body-md text-error text-sm">{t('library.action.remove')}</Text>
                     </Pressable>
                   </View>
                 )}
@@ -269,13 +271,15 @@ export default function Library() {
           }) : (
             <EmptyState
               icon={activeTab === "all" ? "auto_stories" : activeTab === "want_to_read" ? "auto_stories" : activeTab === "reading" ? "auto_awesome_motion" : "check"}
-              title={activeTab === "all" ? "Your library is empty" : activeTab === "want_to_read" ? "Your queue is empty" : activeTab === "reading" ? "Not reading anything yet" : "No finished books yet"}
-              subtitle={activeTab === "all" ? "Add books to your library to get started." : activeTab === "want_to_read" ? "Discover books to add to your reading list." : activeTab === "reading" ? "Pick a book from your queue and start reading." : "Finished books will appear here. Keep reading!"}
-              cta="Discover Books"
+              title={tDynamic(`library.empty.${activeTab}.title`)}
+              subtitle={tDynamic(`library.empty.${activeTab}.subtitle`)}
+              cta={t('library.empty.cta')}
               onCta={() => router.push("/browse-books" as never)}
             />
           )}
         </ScrollView>
+        </>
+        )}
       </SafeAreaView>
 
       {/* Menu backdrop */}
@@ -288,9 +292,9 @@ export default function Library() {
 
       <ConfirmModal
         visible={!!removeTarget}
-        title="Remove Book"
-        message={`Remove "${removeTarget?.title ?? "this book"}" from your library? This won't delete your reading history.`}
-        confirmLabel="Remove"
+        title={t('library.confirmRemove.title')}
+        message={t('library.confirmRemove.message', { title: removeTarget?.title ?? t('library.fallback.thisBook') })}
+        confirmLabel={t('library.action.remove')}
         onCancel={() => setRemoveTarget(null)}
         onConfirm={() => {
           if (removeTarget) deleteMutation.mutate(removeTarget.id);
@@ -298,7 +302,7 @@ export default function Library() {
         }}
       />
 
-      <Toast message={toast.message} onDismiss={toast.dismiss} />
+      <Toast message={toast.message} icon={toast.icon} onDismiss={toast.dismiss} />
     </View>
   );
 }

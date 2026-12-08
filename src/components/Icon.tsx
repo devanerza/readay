@@ -41,6 +41,7 @@ const ICON_MAP: Record<string, keyof typeof MaterialIcons.glyphMap> = {
   remove_red_eye: "remove-red-eye",
   list_alt: "list-alt",
   info: "info-outline",
+  error: "error",
   logout: "logout",
   more_vert: "more-vert",
   bookmark_added: "bookmark-added",

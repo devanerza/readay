@@ -8,7 +8,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
-  Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,8 +15,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "../stores/auth-store";
 import { addBookToLibrary } from "../lib/queue-items";
 import TopAppBar from "../components/TopAppBar";
+import Toast from "../components/Toast";
 import Icon from "../components/Icon";
+import { useToast } from "../lib/use-toast";
 import { Colors } from "../constants/colors";
+import { t } from "../i18n";
 
 interface BookForm {
   title: string;
@@ -40,6 +42,7 @@ const INITIAL_FORM: BookForm = {
 export default function AddBookManual() {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const toast = useToast();
   const session = useAuthStore((s) => s.session);
   const userId = session?.user.id;
 
@@ -50,8 +53,8 @@ export default function AddBookManual() {
 
   const { mutate: submitBook, isPending } = useMutation({
     mutationFn: async () => {
-      if (!userId) throw new Error("Not authenticated");
-      if (!form.title.trim()) throw new Error("Title is required");
+      if (!userId) throw new Error(t("bookForm.notAuthenticated"));
+      if (!form.title.trim()) throw new Error(t("bookForm.titleRequired"));
 
       return addBookToLibrary(userId, {
         title: form.title.trim(),
@@ -69,7 +72,7 @@ export default function AddBookManual() {
       router.back();
     },
     onError: (err: Error) => {
-      Alert.alert("Error", err.message || "Failed to add book. Please try again.");
+      toast.showError(err.message || t("bookForm.addFailed"));
     },
   });
 
@@ -82,7 +85,7 @@ export default function AddBookManual() {
     >
       <SafeAreaView edges={["top"]} className="flex-1">
         <TopAppBar
-          title="Add Your Own Book"
+          title={t("common.addYourOwnBook")}
           leftSlot={
             <Pressable
               onPress={() => router.back()}
@@ -101,22 +104,22 @@ export default function AddBookManual() {
         >
           <View className="mt-2 gap-2">
             <Text className="font-body-md text-on-surface-variant">
-              Fill in the details of the book you want to add to your library.
+              {t("bookForm.subtitle")}
             </Text>
           </View>
 
           {/* Required fields */}
           <View className="gap-4">
             <FormField
-              label="Title *"
-              placeholder="e.g. The Midnight Library"
+              label={t("bookForm.titleLabel")}
+              placeholder={t("bookForm.titlePlaceholder")}
               value={form.title}
               onChangeText={updateField("title")}
               autoFocus
             />
             <FormField
-              label="Author"
-              placeholder="e.g. Matt Haig"
+              label={t("bookForm.authorLabel")}
+              placeholder={t("bookForm.authorPlaceholder")}
               value={form.author}
               onChangeText={updateField("author")}
             />
@@ -125,33 +128,33 @@ export default function AddBookManual() {
           {/* Optional fields */}
           <View className="gap-1">
             <Text className="font-label-lg text-on-surface-variant uppercase tracking-wider text-xs">
-              Optional Details
+              {t("bookForm.optionalDetails")}
             </Text>
             <View className="gap-4 mt-2">
               <FormField
-                label="Total Pages"
-                placeholder="e.g. 288"
+                label={t("bookForm.totalPagesLabel")}
+                placeholder={t("bookForm.totalPagesPlaceholder")}
                 value={form.total_pages}
                 onChangeText={updateField("total_pages")}
                 keyboardType="numeric"
               />
               <FormField
-                label="Genre"
-                placeholder="e.g. Fiction, Self-Help, Mystery"
+                label={t("bookForm.genreLabel")}
+                placeholder={t("bookForm.genrePlaceholder")}
                 value={form.genre}
                 onChangeText={updateField("genre")}
               />
               <FormField
-                label="Cover Image URL"
-                placeholder="https://..."
+                label={t("bookForm.coverUrlLabel")}
+                placeholder={t("bookForm.coverUrlPlaceholder")}
                 value={form.cover_url}
                 onChangeText={updateField("cover_url")}
                 keyboardType="url"
                 autoCapitalize="none"
               />
               <FormField
-                label="Description"
-                placeholder="A short summary or your personal notes..."
+                label={t("bookForm.descriptionLabel")}
+                placeholder={t("bookForm.descriptionPlaceholder")}
                 value={form.description}
                 onChangeText={updateField("description")}
                 multiline
@@ -193,13 +196,15 @@ export default function AddBookManual() {
                     isValid ? "text-on-primary" : "text-outline"
                   }`}
                 >
-                  Add to Library
+                  {t("common.addToLibrary")}
                 </Text>
               </>
             )}
           </Pressable>
         </View>
       </SafeAreaView>
+
+      <Toast message={toast.message} icon={toast.icon} onDismiss={toast.dismiss} />
     </KeyboardAvoidingView>
   );
 }

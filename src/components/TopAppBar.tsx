@@ -2,6 +2,7 @@ import React from "react";
 import { View, Text, Image, Pressable, type ImageSourcePropType } from "react-native";
 import Icon, { type IconName } from "./Icon";
 import { Colors } from "../constants/colors";
+import { t } from "../i18n";
 
 type Action = {
   icon: IconName;
@@ -18,7 +19,7 @@ type Props = {
   rightSlot?: React.ReactNode;
 };
 
-export default function TopAppBar({ title = "Readay", logo, onBack, leftSlot, rightActions, rightSlot }: Props) {
+export default function TopAppBar({ title = t("app.name"), logo, onBack, leftSlot, rightActions, rightSlot }: Props) {
   return (
     <View className="w-full flex-row justify-between items-center px-margin-page py-4">
       <View className="flex-row items-center gap-4">

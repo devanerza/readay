@@ -11,11 +11,12 @@ import { getQueueItems } from "../../lib/queue-items";
 import { getWeeklyInsight } from "../../lib/weekly-coach";
 import { usePullRefresh, REFRESH_TINT, REFRESH_COLORS } from "../../lib/use-pull-refresh";
 import TopAppBar from "../../components/TopAppBar";
+import QueryError from "../../components/QueryError";
 import StatTile from "../../components/StatTile";
 import { JourneySkeleton } from "../../components/SkeletonScreens";
 import { BookCardVertical } from "../../components/BookCard";
 import ReflectionCard from "../../components/ReflectionCard";
-import { t } from "../../i18n";
+import { t, tDynamic } from "../../i18n";
 import { Colors } from "../../constants/colors";
 
 const ACTIVITY_WEEKS = 13;
@@ -42,18 +43,18 @@ function activityLevel(count: number): number {
 }
 
 const seasonMantras = [
-  "Spring has sprung, and so has your reading",
-  "Summer days were made for page-turning",
-  "Autumn leaves and dog-eared pages",
-  "Winter nights, bookish lights",
+  "journey.seasonSpring",
+  "journey.seasonSummer",
+  "journey.seasonAutumn",
+  "journey.seasonWinter",
 ];
 
 function getSeasonMantra(): string {
   const month = new Date().getMonth();
-  if (month >= 2 && month <= 4) return seasonMantras[0];
-  if (month >= 5 && month <= 7) return seasonMantras[1];
-  if (month >= 8 && month <= 10) return seasonMantras[2];
-  return seasonMantras[3];
+  if (month >= 2 && month <= 4) return tDynamic(seasonMantras[0]);
+  if (month >= 5 && month <= 7) return tDynamic(seasonMantras[1]);
+  if (month >= 8 && month <= 10) return tDynamic(seasonMantras[2]);
+  return tDynamic(seasonMantras[3]);
 }
 
 export default function Profile() {
@@ -61,37 +62,76 @@ export default function Profile() {
   const session = useAuthStore((s) => s.session);
   const userId = session?.user.id;
 
-  const { data: profile, isLoading: profileLoading, refetch: refetchProfile, isRefetching: refetchingProfile } = useQuery({
+  const {
+    data: profile,
+    isLoading: profileLoading,
+    isError: profileError,
+    error: profileErrorObj,
+    refetch: refetchProfile,
+    isRefetching: refetchingProfile,
+  } = useQuery({
     queryKey: ["profile", userId],
     queryFn: () => getProfile(userId!),
     enabled: !!userId,
   });
 
-  const { data: stats, isLoading: statsLoading, refetch: refetchStats, isRefetching: refetchingStats } = useQuery({
+  const {
+    data: stats,
+    isLoading: statsLoading,
+    isError: statsError,
+    error: statsErrorObj,
+    refetch: refetchStats,
+    isRefetching: refetchingStats,
+  } = useQuery({
     queryKey: ["reading-stats", userId],
     queryFn: () => getReadingStats(userId!),
     enabled: !!userId,
   });
 
-  const { data: dailyCounts, refetch: refetchActivity, isRefetching: refetchingActivity } = useQuery({
+  const {
+    data: dailyCounts,
+    isError: activityError,
+    error: activityErrorObj,
+    refetch: refetchActivity,
+    isRefetching: refetchingActivity,
+  } = useQuery({
     queryKey: ["daily-session-counts", userId],
     queryFn: () => getDailySessionCounts(userId!, ACTIVITY_WEEKS),
     enabled: !!userId,
   });
 
-  const { data: insight, isLoading: insightLoading, refetch: refetchInsight, isRefetching: refetchingInsight } = useQuery({
+  const {
+    data: insight,
+    isLoading: insightLoading,
+    isError: insightError,
+    error: insightErrorObj,
+    refetch: refetchInsight,
+    isRefetching: refetchingInsight,
+  } = useQuery({
     queryKey: ["weekly-insight", userId],
     queryFn: () => getWeeklyInsight(userId!),
     enabled: !!userId,
   });
 
-  const { data: finishedBooks, refetch: refetchFinished, isRefetching: refetchingFinished } = useQuery({
+  const {
+    data: finishedBooks,
+    isError: finishedError,
+    error: finishedErrorObj,
+    refetch: refetchFinished,
+    isRefetching: refetchingFinished,
+  } = useQuery({
     queryKey: ["queue-items", userId, "finished"],
     queryFn: () => getQueueItems(userId!, 'finished'),
     enabled: !!userId,
   });
 
-  const { data: targetPerf, refetch: refetchTarget, isRefetching: refetchingTarget } = useQuery({
+  const {
+    data: targetPerf,
+    isError: targetError,
+    error: targetErrorObj,
+    refetch: refetchTarget,
+    isRefetching: refetchingTarget,
+  } = useQuery({
     queryKey: ["target-performance", userId],
     queryFn: () => getTargetPerformance(userId!),
     enabled: !!userId,
@@ -116,8 +156,8 @@ export default function Profile() {
   const genreLabels = Object.keys(profile?.genre_weights ?? {});
   const currentYear = new Date().getFullYear();
   const goalText = profile
-    ? `${profile.yearly_goal} books in ${currentYear}`
-    : "Set your goal";
+    ? t("journey.goal", { goal: profile.yearly_goal, year: currentYear })
+    : t("journey.setGoal");
   const goalProgress = profile && profile.yearly_goal > 0
     ? Math.min((stats?.booksCompleted ?? 0) / profile.yearly_goal * 100, 100)
     : 0;
@@ -133,13 +173,27 @@ export default function Profile() {
     refreshing
   );
 
+  const anyError =
+    profileError || statsError || activityError || insightError || finishedError || targetError;
+  const queryError =
+    profileErrorObj ?? statsErrorObj ?? activityErrorObj ?? insightErrorObj ?? finishedErrorObj ?? targetErrorObj;
+
+  const retryFailed = () => {
+    if (profileError) void refetchProfile();
+    if (statsError) void refetchStats();
+    if (activityError) void refetchActivity();
+    if (insightError) void refetchInsight();
+    if (finishedError) void refetchFinished();
+    if (targetError) void refetchTarget();
+  };
+
   if (isLoading) return <JourneySkeleton />;
 
   return (
     <View className="flex-1 bg-surface">
       <SafeAreaView edges={["top"]} className="flex-1">
         <TopAppBar
-        title="Journey"
+        title={t("journey.title")}
         rightSlot={
           <Pressable onPress={() => router.push("/profile" as never)} className="w-9 h-9 rounded-full bg-primary items-center justify-center active:opacity-80">
             <Text className="font-display text-sm text-on-primary">
@@ -148,6 +202,9 @@ export default function Profile() {
           </Pressable>
         } />
 
+        {anyError ? (
+          <QueryError message={queryError?.message} onRetry={retryFailed} />
+        ) : (
         <ScrollView
           className="flex-1 px-margin-page"
           contentContainerStyle={{ paddingBottom: 120, gap: 32 }}
@@ -159,37 +216,45 @@ export default function Profile() {
           {/* Profile Header */}
           <View className="items-center mt-8 gap-4 px-2">
             <Text className="font-display text-[30px] leading-[40px] text-on-surface text-center">
-              {`\u201C${getSeasonMantra()}, ${profile?.display_name ?? " "}\u201D`}
+              {t("journey.headerQuote", {
+                mantra: getSeasonMantra(),
+                name: profile?.display_name ?? " ",
+              })}
             </Text>
           </View>
 
           {/* Reading Goal */}
           <View className="bg-primary rounded-xl p-6 items-center gap-2">
-            <Text className="font-label-md text-surface tracking-widest uppercase text-[10px]">Current Goal</Text>
+            <Text className="font-label-md text-surface tracking-widest uppercase text-[10px]">{t("journey.currentGoal")}</Text>
             <Text className="font-display text-headline-md text-surface">{goalText}</Text>
             <View className="w-full max-w-xs h-1 bg-surface-variant rounded-full mt-2 overflow-hidden">
               <View className="h-full bg-primary rounded-full" style={{ width: `${goalProgress}%` }} />
             </View>
             <Text className="text-caption text-surface">
-              {stats?.booksCompleted ?? 0} book{(stats?.booksCompleted ?? 0) !== 1 ? "s" : ""} completed
+              {t(
+                (stats?.booksCompleted ?? 0) === 1
+                  ? "journey.booksCompletedOne"
+                  : "journey.booksCompletedOther",
+                { count: stats?.booksCompleted ?? 0 }
+              )}
             </Text>
           </View>
 
           {/* Weekly Coach */}
           <View className="gap-4">
-            <Text className="font-title-lg text-on-surface">Weekly Coach</Text>
+            <Text className="font-title-lg text-on-surface">{t("weeklyCoach.title")}</Text>
             <View className="gap-4">
               <ReflectionCard
                 icon="auto_awesome"
                 iconBg="bg-primary-fixed"
                 iconColor={Colors.primary}
-                text={insight?.narrative ?? "Start a reading session to get your personalized weekly insight."}
+                text={insight?.narrative ?? t("coach.narrativeEmpty")}
               />
               <ReflectionCard
                 icon="lightbulb"
                 iconBg="bg-secondary-fixed"
                 iconColor={Colors.secondary}
-                text={insight?.recommendation ?? "Log your first session and check back here for tailored recommendations."}
+                text={insight?.recommendation ?? t("coach.recommendationEmpty")}
               />
             </View>
           </View>
@@ -197,21 +262,21 @@ export default function Profile() {
           {/* Annual Journey */}
           <View className="gap-4">
             <View className="flex-row justify-between items-end">
-              <Text className="font-display text-title-lg">Annual Journey</Text>
-              <Text className="font-label-md text-primary">View Insights</Text>
+              <Text className="font-display text-title-lg">{t("journey.annualJourney")}</Text>
+              <Text className="font-label-md text-primary">{t("journey.viewInsights")}</Text>
             </View>
             <View className="flex-row gap-4">
               <StatTile
                 icon="schedule"
                 iconColor={Colors.surface}
                 value={stats ? `${Math.floor(stats.totalMinutes / 60)}h` : "—"}
-                label="Reading Time"
+                label={t("journey.statReadingTime")}
               />
               <StatTile
                 icon="auto_stories"
                 iconColor={Colors.surface}
                 value={stats ? stats.totalPages.toLocaleString() : "—"}
-                label="Pages Turned"
+                label={t("journey.statPagesTurned")}
               />
             </View>
           </View>
@@ -300,7 +365,7 @@ export default function Profile() {
 
           {/* Favorite Genres */}
           <View className="gap-4">
-            <Text className="font-display text-title-lg">Favorite Genres</Text>
+            <Text className="font-display text-title-lg">{t("journey.favoriteGenres")}</Text>
             <View className="flex-row flex-wrap gap-2">
               {genreLabels.length > 0
                 ? genreLabels.map((g) => (
@@ -312,7 +377,7 @@ export default function Profile() {
                   ))
                 : (
                   <Text className="font-body-md text-on-surface-variant">
-                    Add genres in onboarding to see them here.
+                    {t("journey.genresEmpty")}
                   </Text>
                 )}
             </View>
@@ -321,9 +386,9 @@ export default function Profile() {
           {/* Recent Finishes */}
           <View className="gap-4">
             <View className="flex-row justify-between items-center">
-              <Text className="font-title-lg text-on-surface">Recent Finishes</Text>
+              <Text className="font-title-lg text-on-surface">{t("journey.recentFinishes")}</Text>
               <Pressable onPress={() => router.push("/library" as never)}>
-                <Text className="text-primary font-label-md">View All</Text>
+                <Text className="text-primary font-label-md">{t("common.viewAll")}</Text>
               </Pressable>
             </View>
             {finishedBooks && finishedBooks.length > 0 ? (
@@ -332,7 +397,7 @@ export default function Profile() {
                   <BookCardVertical
                     key={item.id}
                     book={{
-                      title: item.books?.title ?? "Unknown",
+                      title: item.books?.title ?? t("common.unknown"),
                       author: item.books?.author,
                       cover_url: item.books?.cover_url,
                     }}
@@ -342,7 +407,7 @@ export default function Profile() {
               </ScrollView>
             ) : (
               <Text className="font-body-md text-on-surface-variant">
-                Finished books will appear here.
+                {t("journey.finishesEmpty")}
               </Text>
             )}
           </View>
@@ -350,35 +415,36 @@ export default function Profile() {
           {/* Target Performance */}
           {targetPerf && targetPerf.totalWithTarget > 0 ? (
             <View className="gap-4">
-              <Text className="font-title-lg text-on-surface">Target Performance</Text>
+              <Text className="font-title-lg text-on-surface">{t("journey.targetPerformance")}</Text>
               <View className="bg-surface-container-low rounded-2xl p-5 gap-4">
                 <View className="flex-row justify-between items-center">
-                  <Text className="font-body-md text-on-surface-variant">Average session</Text>
-                  <Text className="font-title-lg text-on-surface">{targetPerf.averageSessionMinutes} min</Text>
+                  <Text className="font-body-md text-on-surface-variant">{t("journey.averageSession")}</Text>
+                  <Text className="font-title-lg text-on-surface">{t("journey.minutesValue", { count: targetPerf.averageSessionMinutes })}</Text>
                 </View>
                 <View className="flex-row justify-between items-center">
-                  <Text className="font-body-md text-on-surface-variant">Average target</Text>
-                  <Text className="font-title-lg text-on-surface">{targetPerf.averageTargetMinutes} min</Text>
+                  <Text className="font-body-md text-on-surface-variant">{t("journey.averageTarget")}</Text>
+                  <Text className="font-title-lg text-on-surface">{t("journey.minutesValue", { count: targetPerf.averageTargetMinutes })}</Text>
                 </View>
                 <View className="h-px bg-surface-variant" />
                 <View className="flex-row justify-around">
                   <View className="items-center gap-1">
                     <Text className="font-display text-headline-md text-secondary">{targetPerf.exceededCount}</Text>
-                    <Text className="text-caption text-on-surface-variant">Exceeded</Text>
+                    <Text className="text-caption text-on-surface-variant">{t("journey.exceeded")}</Text>
                   </View>
                   <View className="items-center gap-1">
                     <Text className="font-display text-headline-md text-primary">{targetPerf.metCount}</Text>
-                    <Text className="text-caption text-on-surface-variant">Met</Text>
+                    <Text className="text-caption text-on-surface-variant">{t("journey.met")}</Text>
                   </View>
                   <View className="items-center gap-1">
                     <Text className="font-display text-headline-md text-outline">{targetPerf.fellShortCount}</Text>
-                    <Text className="text-caption text-on-surface-variant">Fell short</Text>
+                    <Text className="text-caption text-on-surface-variant">{t("journey.fellShort")}</Text>
                   </View>
                 </View>
               </View>
             </View>
           ) : null}
         </ScrollView>
+        )}
       </SafeAreaView>
     </View>
   );

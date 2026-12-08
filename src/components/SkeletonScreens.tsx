@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { SkeletonBlock } from "./Skeleton";
 import TopAppBar from "./TopAppBar";
 import { Colors } from "../constants/colors";
+import { t } from "../i18n";
 
 export function HomeSkeleton() {
   return (
@@ -67,7 +68,7 @@ export function LibrarySkeleton() {
   return (
     <View className="flex-1 bg-surface">
       <SafeAreaView edges={["top"]} className="flex-1">
-        <TopAppBar title="Library" rightActions={[{ icon: "person_2", color: Colors.onSurfaceVariant }]} />
+        <TopAppBar title={t("skeleton.libraryTitle")} rightActions={[{ icon: "person_2", color: Colors.onSurfaceVariant }]} />
         <View className="flex-row gap-2 px-margin-page py-3">
           {[1, 2, 3].map((i) => (
             <SkeletonBlock key={i} className="flex-1 h-10 rounded-full" />

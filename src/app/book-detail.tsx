@@ -12,13 +12,16 @@ import { addToQueue, getCurrentPage, getQueueItemForBook } from "../lib/queue-it
 import { getReadingStats } from "../lib/reading-sessions";
 import { supabase } from "../lib/supabase";
 import { usePullRefresh, REFRESH_TINT, REFRESH_COLORS } from "../lib/use-pull-refresh";
+import { useToast } from "../lib/use-toast";
 import TopAppBar from "../components/TopAppBar";
 import ProgressBar from "../components/ProgressBar";
 import { BookDetailSkeleton } from "../components/SkeletonScreens";
 import ConfirmModal from "../components/ConfirmModal";
 import Toast from "../components/Toast";
+import QueryError from "../components/QueryError";
 import Icon from "../components/Icon";
 import { Colors } from "../constants/colors";
+import { t } from "../i18n";
 
 export default function BookDetail() {
   const router = useRouter();
@@ -27,10 +30,10 @@ export default function BookDetail() {
   const userId = session?.user.id;
   const queryClient = useQueryClient();
   const [adding, setAdding] = React.useState(false);
-  const [toast, setToast] = React.useState<string | null>(null);
+  const toast = useToast();
   const [confirmStart, setConfirmStart] = React.useState(false);
 
-  const { data: localBook, isLoading: localLoading, refetch: refetchLocalBook, isRefetching: refetchingLocalBook } = useQuery({
+  const { data: localBook, isLoading: localLoading, isError: localIsError, error: localError, refetch: refetchLocalBook, isRefetching: refetchingLocalBook } = useQuery({
     queryKey: ["local-book", book_id || open_library_id],
     queryFn: () => book_id ? getBook(book_id) : getBookByOlId(open_library_id!),
     enabled: !!(book_id || open_library_id),
@@ -38,7 +41,7 @@ export default function BookDetail() {
 
   const olId = open_library_id || localBook?.open_library_id;
 
-  const { data: detail, isLoading: olLoading, refetch: refetchDetail, isRefetching: refetchingDetail } = useQuery({
+  const { data: detail, isLoading: olLoading, error: detailError, refetch: refetchDetail, isRefetching: refetchingDetail } = useQuery({
     queryKey: ["ol-detail", olId],
     queryFn: () => getBookDetails(olId!),
     enabled: !!olId,
@@ -47,7 +50,7 @@ export default function BookDetail() {
   const localBookId = book_id || localBook?.id;
   const cachedPageCount = localBook?.page_count ?? 0;
 
-  const { data: olPageCount } = useQuery({
+  const { data: olPageCount, error: pageCountError, refetch: refetchPageCount } = useQuery({
     queryKey: ["ol-page-count", olId],
     queryFn: () => getWorkPageCount(olId!),
     enabled: !!olId && cachedPageCount === 0,
@@ -71,7 +74,7 @@ export default function BookDetail() {
 
   const pageCount = cachedPageCount || olPageCount || 0;
 
-  const { data: olAuthor } = useQuery({
+  const { data: olAuthor, error: authorError, refetch: refetchAuthor } = useQuery({
     queryKey: ["ol-author", olId],
     queryFn: async () => {
       const names = await getAuthorNames(detail?.authors);
@@ -98,23 +101,33 @@ export default function BookDetail() {
 
   const displayAuthor = localBook?.author ?? olAuthor ?? null;
 
-  const { data: currentPage = 0, refetch: refetchCurrentPage, isRefetching: refetchingCurrentPage } = useQuery({
+  const { data: currentPage = 0, error: currentPageError, refetch: refetchCurrentPage, isRefetching: refetchingCurrentPage } = useQuery({
     queryKey: ["current-page", localBookId, userId],
     queryFn: () => getCurrentPage(localBookId!, userId!),
     enabled: !!localBookId && !!userId,
   });
 
-  const { data: queueItem, refetch: refetchQueueItem, isRefetching: refetchingQueueItem } = useQuery({
+  const { data: queueItem, error: queueError, refetch: refetchQueueItem, isRefetching: refetchingQueueItem } = useQuery({
     queryKey: ["queue-item", localBookId, userId],
     queryFn: () => getQueueItemForBook(localBookId!, userId!),
     enabled: !!localBookId && !!userId,
   });
 
-  const { data: stats, refetch: refetchStats, isRefetching: refetchingStats } = useQuery({
+  const { data: stats, error: statsError, refetch: refetchStats, isRefetching: refetchingStats } = useQuery({
     queryKey: ["reading-stats", userId],
     queryFn: () => getReadingStats(userId!),
     enabled: !!userId,
   });
+
+  const handleRetry = () => {
+    if (localError) refetchLocalBook();
+    if (detailError) refetchDetail();
+    if (pageCountError) refetchPageCount();
+    if (authorError) refetchAuthor();
+    if (currentPageError) refetchCurrentPage();
+    if (queueError) refetchQueueItem();
+    if (statsError) refetchStats();
+  };
 
   const refreshing =
     refetchingLocalBook || refetchingDetail || refetchingCurrentPage || refetchingQueueItem || refetchingStats;
@@ -137,10 +150,10 @@ export default function BookDetail() {
       await addToQueue({ user_id: userId, book_id: bookId });
       queryClient.invalidateQueries({ queryKey: ["local-book", book_id || open_library_id] });
       queryClient.invalidateQueries({ queryKey: ["queue-item"] });
-      setToast("Added to your library");
+      toast.show(t('bookDetail.addedToLibrary'));
     } catch (e) {
       const msg = e instanceof Error ? e.message : typeof e === 'object' && e ? (e as any).message ?? JSON.stringify(e) : String(e);
-      setToast(`Could not add: ${msg}`);
+      toast.showError(t('bookDetail.error.addFailed', { message: msg }));
     } finally {
       setAdding(false);
     }
@@ -160,6 +173,9 @@ export default function BookDetail() {
           onBack={() => router.back()}
         />
 
+        {localIsError ? (
+          <QueryError onRetry={handleRetry} />
+        ) : (
         <ScrollView
           className="flex-1"
           contentContainerStyle={{ paddingBottom: 120 }}
@@ -180,7 +196,7 @@ export default function BookDetail() {
               )}
             </View>
 
-            <Text className="font-display text-[26px] text-on-surface text-center pt-4">{detail?.title ?? "Unknown Book"}</Text>
+            <Text className="font-display text-[26px] text-on-surface text-center pt-4">{detail?.title ?? t('bookDetail.unknownBook')}</Text>
             {displayAuthor ? (
               <Text className="font-body-md text-on-surface-variant italic mb-4">{displayAuthor}</Text>
             ) : null}
@@ -199,7 +215,7 @@ export default function BookDetail() {
               {/* Stats */}
               <View className="flex-row gap-4 w-full mb-6">
                 <View className="flex-1 bg-surface-container-low p-4 py-2 rounded-xl">
-                  <Text className="text-caption text-outline uppercase tracking-wider mb-1">Pages</Text>
+                  <Text className="text-caption text-outline uppercase tracking-wider mb-1">{t('bookDetail.stat.pages')}</Text>
                   <View className="flex-row items-center gap-2">
                     <Icon name="auto_stories" size={18} color={Colors.primary} />
                     <Text className="font-title-lg text-body-md text-primary">
@@ -208,7 +224,7 @@ export default function BookDetail() {
                   </View>
                 </View>
                 <View className="flex-1 bg-surface-container-low p-4 py-2 rounded-xl">
-                  <Text className="text-caption text-outline uppercase tracking-wider mb-1">Released</Text>
+                  <Text className="text-caption text-outline uppercase tracking-wider mb-1">{t('bookDetail.stat.released')}</Text>
                   <View className="flex-row items-center gap-2">
                     <Icon name="calendar_month" size={18} color={Colors.primary} />
                     <Text className="font-title-lg text-body-md text-primary">{detail?.first_publish_date ?? "—"}</Text>
@@ -223,7 +239,7 @@ export default function BookDetail() {
                   className="w-full py-4 bg-primary rounded-full items-center flex-row justify-center gap-2 active:scale-95"
                 >
                   <Icon name="auto_stories" size={20} color={Colors.onPrimary} filled />
-                  <Text className="text-white font-label-md">Start Reading</Text>
+                  <Text className="text-white font-label-md">{t('sessionTracker.start')}</Text>
                 </Pressable>
               ) : (
                 <Pressable
@@ -232,7 +248,7 @@ export default function BookDetail() {
                   className="w-full py-4 bg-primary rounded-full items-center flex-row justify-center gap-2 active:scale-95 disabled:opacity-50"
                 >
                   <Icon name={adding ? "check" : "book_2"} size={20} color={Colors.onPrimary} filled />
-                  <Text className="text-white font-label-md">{adding ? "Adding..." : "Add to Library"}</Text>
+                  <Text className="text-white font-label-md">{adding ? t('bookDetail.adding') : t('common.addToLibrary')}</Text>
                 </Pressable>
               )}
             </View>
@@ -245,7 +261,7 @@ export default function BookDetail() {
                 <View className="w-10 h-10 rounded-full bg-secondary-container items-center justify-center">
                   <Icon name="info" size={18} color={Colors.secondary} />
                 </View>
-                <Text className="font-headline-md text-on-surface">About this book</Text>
+                <Text className="font-headline-md text-on-surface">{t('bookDetail.about')}</Text>
               </View>
               <Text className="font-body-lg text-on-surface-variant leading-relaxed">
                 {displayDescription}
@@ -258,12 +274,12 @@ export default function BookDetail() {
             <View className="px-margin-page mt-8">
               <View className="bg-surface-container-high/40 p-6 rounded-2xl border border-surface-variant">
                 <View className="flex-row justify-between items-center mb-2">
-                  <Text className="font-title-lg text-on-surface">Your Reading</Text>
+                  <Text className="font-title-lg text-on-surface">{t('bookDetail.yourReading')}</Text>
                   <Text className="font-label-md text-primary">{currentPage} / {pageCount}</Text>
                 </View>
                 <ProgressBar progress={progressPct} />
                 <Text className="mt-3 text-caption text-on-surface-variant">
-                  {currentPage > 0 ? `${Math.round(progressPct)}% complete` : "Not started yet"}
+                  {currentPage > 0 ? t('bookDetail.progress.complete', { pct: Math.round(progressPct) }) : t('bookDetail.progress.notStarted')}
                 </Text>
               </View>
             </View>
@@ -271,26 +287,27 @@ export default function BookDetail() {
             <View className="px-margin-page mt-8">
               <View className="bg-surface-container-high/40 p-6 rounded-2xl border border-surface-variant">
                 <View className="flex-row justify-between items-center mb-2">
-                  <Text className="font-title-lg text-on-surface">Your Reading</Text>
-                  <Text className="font-label-md text-primary">{stats.totalMinutes} min</Text>
+                  <Text className="font-title-lg text-on-surface">{t('bookDetail.yourReading')}</Text>
+                  <Text className="font-label-md text-primary">{stats.totalMinutes} {t('common.min')}</Text>
                 </View>
                 <ProgressBar progress={Math.min((stats.totalPages / 300) * 100, 100)} />
                 <Text className="mt-3 text-caption text-on-surface-variant italic">
-                  {stats.sessionsCount} session{stats.sessionsCount !== 1 ? "s" : ""} logged
+                  {t(stats.sessionsCount !== 1 ? 'bookDetail.sessions.logged_other' : 'bookDetail.sessions.logged_one', { count: stats.sessionsCount })}
                 </Text>
               </View>
             </View>
           ) : null}
         </ScrollView>
+        )}
       </SafeAreaView>
 
-      <Toast message={toast} onDismiss={() => setToast(null)} />
+      <Toast message={toast.message} icon={toast.icon} onDismiss={toast.dismiss} />
 
       <ConfirmModal
         visible={confirmStart}
-        title="Start reading session?"
-        message={`Start "${detail?.title ?? "this book"}"?`}
-        confirmLabel="Start"
+        title={t('bookDetail.confirmStart.title')}
+        message={t('bookDetail.confirmStart.message', { title: detail?.title ?? t('bookDetail.fallback.thisBook') })}
+        confirmLabel={t('common.start')}
         icon="auto_stories"
         tone="primary"
         onCancel={() => setConfirmStart(false)}

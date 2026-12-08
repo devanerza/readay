@@ -7,10 +7,13 @@ import { getProfile } from "../lib/profiles";
 import { isValidEmail, isValidPassword } from "../lib/validation";
 import { t } from "../i18n";
 import Icon from "../components/Icon";
+import Toast from "../components/Toast";
+import { useToast } from "../lib/use-toast";
 import { Colors } from "../constants/colors";
 
 export default function AuthScreen() {
   const router = useRouter();
+  const toast = useToast();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -31,21 +34,29 @@ export default function AuthScreen() {
     }
     setLoading(true);
     setError("");
-    const { data, error: authError } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-    });
-    setLoading(false);
-    if (authError) {
-      setError(authError.message);
-      return;
+    try {
+      const { data, error: authError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+      });
+      if (authError) {
+        toast.showError(authError.message);
+        return;
+      }
+      if (!data.user) return;
+      getProfile(data.user.id)
+        .then((profile) => {
+          router.replace(profile?.display_name ? "/home" : ("/onboarding" as never));
+        })
+        .catch(() => {
+          toast.showError(t("common.error"));
+          router.replace("/onboarding" as never);
+        });
+    } catch (err) {
+      toast.showError(err instanceof Error ? err.message : t("common.error"));
+    } finally {
+      setLoading(false);
     }
-    if (!data.user) return;
-    getProfile(data.user.id)
-      .then((profile) => {
-        router.replace(profile?.display_name ? "/home" : ("/onboarding" as never));
-      })
-      .catch(() => router.replace("/onboarding" as never));
   };
 
   return (
@@ -60,17 +71,17 @@ export default function AuthScreen() {
               <Icon name="auto_stories" size={32} color={Colors.primary} />
             </View>
             <Text className="font-display text-headline-lg-mobile text-on-surface text-center">
-              Create your account
+              {t("auth.createAccount")}
             </Text>
             <Text className="font-body-md text-on-surface-variant text-center mt-3">
-              Enter your email and choose a password
+              {t("auth.enterEmailChoosePassword")}
             </Text>
           </View>
 
           <View className="bg-surface-container-low rounded-xl px-4 py-3 mb-3">
             <TextInput
               className="font-body-md text-on-surface"
-              placeholder="you@example.com"
+              placeholder={t("auth.emailPlaceholder")}
               placeholderTextColor={Colors.outline}
               value={email}
               onChangeText={setEmail}
@@ -83,8 +94,8 @@ export default function AuthScreen() {
           <View className="bg-surface-container-low rounded-xl px-4 py-3 mb-4">
             <TextInput
               className="font-body-md text-on-surface"
-              placeholder="Password (6+ characters)"
-              placeholderTextColor="Colors.outline"
+              placeholder={t("auth.newPasswordPlaceholder")}
+              placeholderTextColor={Colors.outline}
               value={password}
               onChangeText={setPassword}
               secureTextEntry
@@ -102,20 +113,22 @@ export default function AuthScreen() {
             className="w-full py-4 bg-primary rounded-full items-center active:scale-95 disabled:opacity-50"
           >
             <Text className="text-on-primary font-label-md">
-              {loading ? "Creating account…" : "Create Account"}
+              {loading ? t("auth.creatingAccount") : t("auth.createAccountButton")}
             </Text>
           </Pressable>
 
           <View className="flex-row justify-center mt-6">
             <Text className="font-body-md text-on-surface-variant">
-              Already have an account?{" "}
+              {t("auth.alreadyHaveAccount")}{" "}
             </Text>
             <Pressable onPress={() => router.push("/sign-in" as never)}>
-              <Text className="font-label-md text-primary">Sign in</Text>
+              <Text className="font-label-md text-primary">{t("auth.signIn")}</Text>
             </Pressable>
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      <Toast message={toast.message} icon={toast.icon} onDismiss={toast.dismiss} />
     </View>
   );
 }

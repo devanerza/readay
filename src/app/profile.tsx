@@ -17,12 +17,15 @@ import {
 } from "../lib/session-notifications";
 import TopAppBar from "../components/TopAppBar";
 import ConfirmModal from "../components/ConfirmModal";
+import QueryError from "../components/QueryError";
+import Toast from "../components/Toast";
 import Icon, { type IconName } from "../components/Icon";
+import { useToast } from "../lib/use-toast";
 import { Colors } from "../constants/colors";
+import { t, tDynamic } from "../i18n";
 
-const PREFERENCE_ROWS: { key: string; icon: IconName; label: string; value?: string }[] = [
-  { key: "reminders", icon: "schedule", label: "Schedule reminders" },
-  { key: "theme", icon: "light_mode", label: "Theme", value: "Paper White" },
+const PREFERENCE_ROWS: { key: string; icon: IconName; label: string }[] = [
+  { key: "reminders", icon: "schedule", label: "settings.scheduleReminders" },
 ];
 
 export default function Settings() {
@@ -30,12 +33,15 @@ export default function Settings() {
   const queryClient = useQueryClient();
   const session = useAuthStore((s) => s.session);
   const userId = session?.user.id;
+  const toast = useToast();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   const {
     data: profile,
+    isError: profileError,
+    error: profileErrorObj,
     refetch: refetchProfile,
   } = useQuery({
     queryKey: ["profile", userId],
@@ -92,7 +98,10 @@ export default function Settings() {
       if (await ensureNotificationPermission()) {
         await syncBlockReminders(await getScheduleBlocks(userId));
       }
-    } catch {}
+    } catch (err) {
+      setRemindersEnabled(!next);
+      toast.showError(err instanceof Error ? err.message : t("common.error"));
+    }
   };
 
   const handleSignOut = async () => {
@@ -100,22 +109,28 @@ export default function Settings() {
     try {
       await cancelAllReminders();
       await supabase.auth.signOut();
-    } catch {}
+    } catch (err) {
+      toast.showError(err instanceof Error ? err.message : t("common.error"));
+      setSigningOut(false);
+      return;
+    }
     queryClient.clear();
     setConfirmSignOut(false);
     router.replace("/auth" as never);
   };
 
   const preferenceValues: Record<string, string> = {
-    reminders: remindersEnabled ? "On" : "Off",
-    theme: "Paper White",
+    reminders: remindersEnabled ? t("common.on") : t("common.off"),
   };
 
   return (
     <View className="flex-1 bg-surface">
       <SafeAreaView edges={["top"]} className="flex-1">
-        <TopAppBar title="Profile" onBack={() => router.back()} />
+        <TopAppBar title={t("profile.title")} onBack={() => router.back()} />
 
+        {profileError ? (
+          <QueryError message={profileErrorObj?.message} onRetry={() => void refetchProfile()} />
+        ) : (
         <ScrollView
           className="flex-1 px-margin-page"
           contentContainerStyle={{ paddingBottom: 120, gap: 32 }}
@@ -153,42 +168,34 @@ export default function Settings() {
 
           {/* Preferences */}
           <View className="gap-2">
-            <Text className="font-label-md text-on-surface-variant uppercase tracking-wider px-1">Preferences</Text>
+            <Text className="font-label-md text-on-surface-variant uppercase tracking-wider px-1">{t("settings.preferences")}</Text>
             <View className="bg-surface-container-low rounded-2xl overflow-hidden">
-              {PREFERENCE_ROWS.map((row, i) => {
-                const content = (
-                  <>
-                    <View className="flex-row items-center gap-3">
-                      <Icon name={row.icon} size={20} color={Colors.primary} />
-                      <Text className="font-body-lg text-on-surface">{row.label}</Text>
-                    </View>
-                    <View className="flex-row items-center gap-1">
-                      <Text className="font-label-md text-on-surface-variant">{preferenceValues[row.key]}</Text>
-                      <Icon name="chevron_right" size={18} color={Colors.outline} />
-                    </View>
-                  </>
-                );
-                const className = `flex-row items-center justify-between px-5 py-4 ${i > 0 ? "border-t border-outline/10" : ""}`;
-                return row.key === "reminders" ? (
-                  <Pressable key={row.key} onPress={handleToggleReminders} className={className}>
-                    {content}
-                  </Pressable>
-                ) : (
-                  <View key={row.key} className={className}>
-                    {content}
+              {PREFERENCE_ROWS.map((row) => (
+                <Pressable
+                  key={row.key}
+                  onPress={handleToggleReminders}
+                  className="flex-row items-center justify-between px-5 py-4"
+                >
+                  <View className="flex-row items-center gap-3">
+                    <Icon name={row.icon} size={20} color={Colors.primary} />
+                    <Text className="font-body-lg text-on-surface">{tDynamic(row.label)}</Text>
                   </View>
-                );
-              })}
+                  <View className="flex-row items-center gap-1">
+                    <Text className="font-label-md text-on-surface-variant">{preferenceValues[row.key]}</Text>
+                    <Icon name="chevron_right" size={18} color={Colors.outline} />
+                  </View>
+                </Pressable>
+              ))}
             </View>
           </View>
 
           {/* About */}
           <View className="gap-2">
-            <Text className="font-label-md text-on-surface-variant uppercase tracking-wider px-1">About</Text>
+            <Text className="font-label-md text-on-surface-variant uppercase tracking-wider px-1">{t("settings.about")}</Text>
             <View className="flex-row items-center justify-between px-5 py-4 bg-surface-container-low rounded-2xl">
               <View className="flex-row items-center gap-3">
                 <Icon name="info" size={20} color={Colors.primary} />
-                <Text className="font-body-lg text-on-surface">Version</Text>
+                <Text className="font-body-lg text-on-surface">{t("settings.version")}</Text>
               </View>
               <Text className="font-label-md text-on-surface-variant">1.0.0</Text>
             </View>
@@ -201,16 +208,19 @@ export default function Settings() {
             className="flex-row items-center justify-center gap-2 py-4 rounded-full bg-error/10 active:bg-error/20"
           >
             <Icon name="logout" size={20} color={Colors.error} />
-            <Text className="font-label-lg text-error">{signingOut ? "Signing out…" : "Sign Out"}</Text>
+            <Text className="font-label-lg text-error">{signingOut ? t("settings.signingOut") : t("settings.signOut")}</Text>
           </Pressable>
         </ScrollView>
+        )}
       </SafeAreaView>
+
+      <Toast message={toast.message} icon={toast.icon} onDismiss={toast.dismiss} />
 
       <ConfirmModal
         visible={confirmSignOut}
-        title="Sign out?"
-        message="You'll need to sign in again to access your library."
-        confirmLabel="Sign Out"
+        title={t("settings.signOutTitle")}
+        message={t("settings.signOutMessage")}
+        confirmLabel={t("settings.signOut")}
         icon="logout"
         onCancel={() => setConfirmSignOut(false)}
         onConfirm={handleSignOut}

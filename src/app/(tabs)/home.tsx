@@ -17,9 +17,10 @@ import { HomeSkeleton } from "../../components/SkeletonScreens";
 import { SkeletonBlock } from "../../components/Skeleton";
 import { BookCardVertical } from "../../components/BookCard";
 import ConfirmModal from "../../components/ConfirmModal";
+import QueryError from "../../components/QueryError";
 import Icon from "../../components/Icon";
 import { Colors } from "../../constants/colors";
-import { t } from "../../i18n";
+import { t, tDynamic } from "../../i18n";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -30,26 +31,29 @@ function describeNextBlockTime(block: { day_of_week: number; start_time: string 
   if (block.day_of_week === now.getDay()) {
     const blockTime = new Date(); blockTime.setHours(h, m, 0);
     const diff = Math.round((blockTime.getTime() - now.getTime()) / 60000);
-    if (diff > 0) return `${block.start_time.slice(0, 5)} — in ${diff} min`;
-    return `Scheduled for ${block.start_time.slice(0, 5)}`;
+    if (diff > 0) return t("home.blockInMinutes", { time: block.start_time.slice(0, 5), count: diff });
+    return t("home.scheduledFor", { time: block.start_time.slice(0, 5) });
   }
   const daysFromNow = (block.day_of_week + 7 - now.getDay()) % 7;
-  if (daysFromNow === 1) return `Tomorrow at ${block.start_time.slice(0, 5)}`;
-  return `${DAY_NAMES[block.day_of_week]} at ${block.start_time.slice(0, 5)}`;
+  if (daysFromNow === 1) return t("home.tomorrowAt", { time: block.start_time.slice(0, 5) });
+  return t("home.dayAt", {
+    day: tDynamic("common.day." + DAY_NAMES[block.day_of_week].toLowerCase()),
+    time: block.start_time.slice(0, 5),
+  });
 }
 
 function getGreeting() {
   const h = new Date().getHours();
-  if (h < 12) return "Good Morning";
-  if (h < 17) return "Good Afternoon";
-  return "Good Evening";
+  if (h < 12) return t("home.greetingMorning");
+  if (h < 17) return t("home.greetingAfternoon");
+  return t("home.greetingEvening");
 }
 
 function getGreetingSubtitle(streakDays: number) {
-  if (streakDays >= 30) return `${streakDays}-day streak — you're on fire!`;
-  if (streakDays >= 7) return `${streakDays}-day streak — building momentum.`;
-  if (streakDays > 0) return `${streakDays}-day streak — keep going!`;
-  return "Start a session to begin your streak.";
+  if (streakDays >= 30) return t("home.streakFire", { count: streakDays });
+  if (streakDays >= 7) return t("home.streakMomentum", { count: streakDays });
+  if (streakDays > 0) return t("home.streakKeepGoing", { count: streakDays });
+  return t("home.streakBegin");
 }
 
 export default function Home() {
@@ -58,38 +62,38 @@ export default function Home() {
   const userId = session?.user.id;
   const [confirmStart, setConfirmStart] = React.useState(false);
 
-  const { data: profile, isLoading: profileLoading, refetch: refetchProfile, isRefetching: refetchingProfile } = useQuery({
+  const { data: profile, isLoading: profileLoading, refetch: refetchProfile, isRefetching: refetchingProfile, isError: profileIsError, error: profileError } = useQuery({
     queryKey: ["profile", userId],
     queryFn: () => getProfile(userId!),
     select: (d) => d ?? { display_name: null },
     enabled: !!userId,
   });
 
-  const { data: stats, isLoading: statsLoading, refetch: refetchStats, isRefetching: refetchingStats } = useQuery({
+  const { data: stats, isLoading: statsLoading, refetch: refetchStats, isRefetching: refetchingStats, isError: statsIsError, error: statsError } = useQuery({
     queryKey: ["reading-stats", userId],
     queryFn: () => getReadingStats(userId!),
     enabled: !!userId,
   });
 
-  const { data: readingItems = [], isLoading: readingLoading, refetch: refetchReading, isRefetching: refetchingReading } = useQuery({
+  const { data: readingItems = [], isLoading: readingLoading, refetch: refetchReading, isRefetching: refetchingReading, isError: readingIsError, error: readingError } = useQuery({
     queryKey: ["all-reading", userId],
     queryFn: () => getAllCurrentlyReading(userId!),
     enabled: !!userId,
   });
 
-  const { data: wantToReadItems = [], isLoading: wantLoading, refetch: refetchWant, isRefetching: refetchingWant } = useQuery({
+  const { data: wantToReadItems = [], isLoading: wantLoading, refetch: refetchWant, isRefetching: refetchingWant, isError: wantIsError, error: wantError } = useQuery({
     queryKey: ["queue-items", userId, "want_to_read"],
     queryFn: () => getQueueItems(userId!, 'want_to_read'),
     enabled: !!userId,
   });
 
-  const { data: scheduleBlocks = [], isLoading: scheduleLoading, refetch: refetchSchedule, isRefetching: refetchingSchedule } = useQuery({
+  const { data: scheduleBlocks = [], isLoading: scheduleLoading, refetch: refetchSchedule, isRefetching: refetchingSchedule, isError: scheduleIsError, error: scheduleError } = useQuery({
     queryKey: ["schedule-blocks", userId],
     queryFn: () => getScheduleBlocks(userId!),
     enabled: !!userId,
   });
 
-  const { data: finishedBooks, isLoading: finishedLoading, refetch: refetchFinished, isRefetching: refetchingFinished } = useQuery({
+  const { data: finishedBooks, isLoading: finishedLoading, refetch: refetchFinished, isRefetching: refetchingFinished, isError: finishedIsError, error: finishedError } = useQuery({
     queryKey: ["queue-items", userId, "finished"],
     queryFn: () => getQueueItems(userId!, 'finished'),
     enabled: !!userId,
@@ -104,7 +108,7 @@ export default function Home() {
     [genreWeights],
   );
 
-  const { data: recommendedItems = [], isLoading: recommendedLoading, isError, refetch: refetchRecommended, isRefetching: refetchingRecommended } = useQuery({
+  const { data: recommendedItems = [], isLoading: recommendedLoading, refetch: refetchRecommended, isRefetching: refetchingRecommended, isError: recommendedIsError, error: recommendedError } = useQuery({
     queryKey: ["home-recommendations", userId, genreSignature],
     queryFn: () => getRecommendations(userId!, genreWeights),
     enabled: !!userId,
@@ -126,6 +130,19 @@ export default function Home() {
     [refetchProfile, refetchStats, refetchReading, refetchWant, refetchSchedule, refetchFinished, refetchRecommended],
     refreshing
   );
+
+  const hasQueryError =
+    profileIsError || statsIsError || readingIsError || wantIsError || scheduleIsError || finishedIsError || recommendedIsError;
+
+  const retryFailedQueries = () => {
+    if (profileError) refetchProfile();
+    if (statsError) refetchStats();
+    if (readingError) refetchReading();
+    if (wantError) refetchWant();
+    if (scheduleError) refetchSchedule();
+    if (finishedError) refetchFinished();
+    if (recommendedError) refetchRecommended();
+  };
 
   if (profileLoading || statsLoading || readingLoading || wantLoading || scheduleLoading || finishedLoading) return <HomeSkeleton />;
 
@@ -180,6 +197,9 @@ export default function Home() {
           }
         />
 
+        {hasQueryError ? (
+          <QueryError onRetry={retryFailedQueries} />
+        ) : (
         <ScrollView
           className="flex-1 px-margin-page"
           contentContainerStyle={{ paddingBottom: 120, gap: 32 }}
@@ -191,7 +211,7 @@ export default function Home() {
           {/* Friendly Greeting */}
           <View className="mt-2">
             <Text className="font-display text-[30px] leading-[46px] text-on-surface">
-              {greeting}, <Text className="font-display">{profile?.display_name ?? "Reader"}</Text>
+              {greeting}, <Text className="font-display">{profile?.display_name ?? t("home.defaultName")}</Text>
             </Text>
             <Text className="text-on-surface-variant mt-2 font-body-lg">
               {greetingSubtitle}
@@ -202,9 +222,9 @@ export default function Home() {
           {scheduleBlocks.length > 0 && nextBlock ? (
             <>
               <Pressable onPress={() => router.push("/schedule" as never)} className="flex-row items-center justify-between">
-                <Text className="font-headline-lg-mobile text-on-surface">Reading Session</Text>
+                <Text className="font-headline-lg-mobile text-on-surface">{t("home.sectionReading")}</Text>
                 <View className="flex-row items-center gap-1">
-                  <Text className="text-primary font-label-md">Manage Schedule</Text>
+                  <Text className="text-primary font-label-md">{t("home.manageSchedule")}</Text>
                   <Icon name="chevron_right" size={18} color={Colors.primary} />
                 </View>
               </Pressable>
@@ -242,9 +262,9 @@ export default function Home() {
 
                 <View className="flex-1 justify-between py-1 gap-3">
                   <View className="gap-1">
-                    <Text className="font-label-md text-white/80 uppercase tracking-wider">Upcoming</Text>
+                    <Text className="font-label-md text-white/80 uppercase tracking-wider">{t("home.upcoming")}</Text>
                     <Text className="font-display text-[22px] leading-[27px] text-white" numberOfLines={3}>
-                      {nextBlock.books?.title ?? nextBlock.label ?? "Reading session"}
+                      {nextBlock.books?.title ?? nextBlock.label ?? t("home.fallbackSessionTitle")}
                     </Text>
                     {nextBlock.books?.author ? (
                       <Text className="text-caption text-white/75" numberOfLines={1}>{nextBlock.books.author}</Text>
@@ -255,14 +275,14 @@ export default function Home() {
                     <View className="flex-row items-center gap-1.5">
                       <Icon name="schedule" size={12} color={Colors.onPrimary} />
                       <Text className="font-label-md text-white/90 text-xs" numberOfLines={1}>
-                        {describeNextBlockTime(nextBlock)} · {nextBlockDuration} min
+                        {t("home.blockTimeDuration", { time: describeNextBlockTime(nextBlock), count: nextBlockDuration })}
                       </Text>
                     </View>
                     <Pressable
                       onPress={startScheduledSession}
                       className="bg-white rounded-full py-3 px-6 flex-row items-center gap-2 self-start active:opacity-90"
                     >
-                      <Text className="text-primary font-label-lg font-semibold">Start Session</Text>
+                      <Text className="text-primary font-label-lg font-semibold">{t("home.startSession")}</Text>
                       <Icon name="arrow_forward" size={16} color={Colors.primary} />
                     </Pressable>
                   </View>
@@ -278,19 +298,19 @@ export default function Home() {
                 <Icon name="schedule" size={28} color={Colors.primary} />
               </View>
               <View className="items-center gap-1">
-                <Text className="font-title-lg text-lg text-on-surface">Set Your Reading Schedule</Text>
+                <Text className="font-title-lg text-lg text-on-surface">{t("home.setSchedule")}</Text>
                 <Text className="text-on-surface-variant text-[12px] text-center max-w-[260px]">
-                  Pick a time to read, we&apos;ll remind you when it&apos;s time.
+                  {t("home.schedulePrompt")}
                 </Text>
               </View>
-              <Text className="text-primary font-label-lg mt-1">Create Schedule</Text>
+              <Text className="text-primary font-label-lg mt-1">{t("home.createSchedule")}</Text>
             </Pressable>
           )}
 
           {/* Currently Reading Carousel */}
           {readingItems.length > 0 ? (
             <View className="gap-4">
-              <Text className="font-headline-md text-on-surface px-1">Currently Reading</Text>
+              <Text className="font-headline-md text-on-surface px-1">{t("home.currentlyReading")}</Text>
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
@@ -312,11 +332,11 @@ export default function Home() {
                         </View>
                       )}
                     </View>
-                    <Text className="mt-2 font-title-lg text-on-surface" numberOfLines={1}>{item.books?.title ?? "Unknown"}</Text>
+                    <Text className="mt-2 font-title-lg text-on-surface" numberOfLines={1}>{item.books?.title ?? t("common.unknown")}</Text>
                     <Text className="text-caption text-outline" numberOfLines={1}>{item.books?.author ?? ""}</Text>
                     <View className="flex-row items-center gap-1 mt-1">
                       <Icon name="play_arrow" size={14} color={Colors.primary} filled />
-                      <Text className="font-label-md text-primary text-xs">Resume</Text>
+                      <Text className="font-label-md text-primary text-xs">{t("home.resume")}</Text>
                     </View>
                   </Pressable>
                 ))}
@@ -328,11 +348,11 @@ export default function Home() {
               className="rounded-[24px] bg-surface-container-low p-8 items-center gap-3 active:bg-surface-container"
             >
               <Icon name="auto_stories" size={40} color={Colors.outline} />
-              <Text className="font-title-lg text-on-surface text-center">Nothing being read yet</Text>
+              <Text className="font-title-lg text-on-surface text-center">{t("home.nothingReading")}</Text>
               <Text className="font-body-md text-[12px] text-on-surface-variant text-center">
-                Add a book to your queue to start reading.
+                {t("home.addBookToQueue")}
               </Text>
-              <Text className="text-primary font-label-md mt-2">Browse books</Text>
+              <Text className="text-primary font-label-md mt-2">{t("home.browseBooks")}</Text>
             </Pressable>
           )}
 
@@ -341,7 +361,7 @@ export default function Home() {
             <View className="flex-row justify-between items-end px-1">
               <Text className="font-headline-md text-on-surface">{t("home.recommendedForYou")}</Text>
               <Pressable className="flex-row items-center gap-1" onPress={() => router.push("/browse-books" as never)}>
-                <Text className="text-on-surface-variant font-label-md">See All</Text>
+                <Text className="text-on-surface-variant font-label-md">{t("common.seeAll")}</Text>
                 <Icon name="chevron_right" size={16} color={Colors.onSurfaceVariant} />
               </Pressable>
             </View>
@@ -360,17 +380,6 @@ export default function Home() {
                   </View>
                 ))}
               </ScrollView>
-            ) : isError ? (
-              <View className="rounded-[24px] bg-surface-container-low p-8 items-center gap-3">
-                <Icon name="info" size={40} color={Colors.outline} />
-                <Text className="font-title-lg text-on-surface text-center">{t("home.recommendationsErrorTitle")}</Text>
-                <Text className="font-body-md text-on-surface-variant text-center">
-                  {t("home.recommendationsErrorBody")}
-                </Text>
-                <Pressable onPress={() => refetchRecommended()}>
-                  <Text className="text-primary font-label-md mt-2">{t("common.retry")}</Text>
-                </Pressable>
-              </View>
             ) : recommendedItems.length > 0 ? (
               <ScrollView
                 horizontal
@@ -389,7 +398,7 @@ export default function Home() {
                         <Image source={{ uri: d.cover_url }} style={{ width: "100%", height: "100%" }} contentFit="cover" recyclingKey={d.cover_url} transition={150} />
                       ) : (
                         <View className="flex-1 items-center justify-center">
-                          <Text className="text-outline font-display text-headline-md">{d.title[0] ?? "?"}</Text>
+                          <Text className="text-outline font-display text-headline-md">{d.title[0] ?? t("home.coverFallback")}</Text>
                         </View>
                       )}
                     </View>
@@ -408,7 +417,7 @@ export default function Home() {
                 <Text className="font-body-md text-on-surface-variant text-center">
                   {t("home.recommendationsEmptyBody")}
                 </Text>
-                <Text className="text-primary font-label-md mt-2">Browse books</Text>
+                <Text className="text-primary font-label-md mt-2">{t("home.browseBooks")}</Text>
               </Pressable>
             )}
           </View>
@@ -417,9 +426,9 @@ export default function Home() {
           {wantToReadItems.length > 0 ? (
             <View className="gap-4">
               <View className="flex-row justify-between items-end px-1">
-                <Text className="font-headline-md text-on-surface">Want to Read</Text>
+                <Text className="font-headline-md text-on-surface">{t("home.wantToRead")}</Text>
                 <Pressable className="flex-row items-center gap-1" onPress={() => router.push("/library" as never)}>
-                  <Text className="text-on-surface-variant font-label-md">See All</Text>
+                  <Text className="text-on-surface-variant font-label-md">{t("common.seeAll")}</Text>
                   <Icon name="chevron_right" size={16} color={Colors.onSurfaceVariant} />
                 </Pressable>
               </View>
@@ -444,11 +453,11 @@ export default function Home() {
                         </View>
                       )}
                     </View>
-                    <Text className="mt-2 font-title-lg text-on-surface" numberOfLines={1}>{item.books?.title ?? "Unknown"}</Text>
+                    <Text className="mt-2 font-title-lg text-on-surface" numberOfLines={1}>{item.books?.title ?? t("common.unknown")}</Text>
                     <Text className="text-caption text-outline" numberOfLines={1}>{item.books?.author ?? ""}</Text>
                     <View className="flex-row items-center gap-1 mt-1">
                       <Icon name="play_arrow" size={14} color={Colors.primary} filled />
-                      <Text className="font-label-md text-primary text-xs">Start Reading</Text>
+                      <Text className="font-label-md text-primary text-xs">{t("sessionTracker.start")}</Text>
                     </View>
                   </Pressable>
                 ))}
@@ -460,11 +469,11 @@ export default function Home() {
               className="rounded-[24px] bg-surface-container-low p-8 items-center gap-3 active:bg-surface-container"
             >
               <Icon name="auto_stories" size={40} color={Colors.outline} />
-              <Text className="font-title-lg text-on-surface text-center">Your queue is empty</Text>
+              <Text className="font-title-lg text-on-surface text-center">{t("home.queueEmpty")}</Text>
               <Text className="font-body-md text-on-surface-variant text-center">
-                Browse books to add to your reading list.
+                {t("home.browseToAdd")}
               </Text>
-              <Text className="text-primary font-label-md mt-2">Browse books</Text>
+              <Text className="text-primary font-label-md mt-2">{t("home.browseBooks")}</Text>
             </Pressable>
           )}
 
@@ -472,9 +481,9 @@ export default function Home() {
           {finishedBooks && finishedBooks.length > 0 ? (
             <View className="gap-4">
               <View className="flex-row justify-between items-end">
-                <Text className="font-headline-md text-on-surface">Recently Finished</Text>
+                <Text className="font-headline-md text-on-surface">{t("home.recentlyFinished")}</Text>
                 <Pressable className="flex-row items-center gap-1" onPress={() => router.push("/library" as never)}>
-                  <Text className="text-on-surface-variant font-label-md">See All</Text>
+                  <Text className="text-on-surface-variant font-label-md">{t("common.seeAll")}</Text>
                   <Icon name="chevron_right" size={16} color={Colors.onSurfaceVariant} />
                 </Pressable>
               </View>
@@ -483,7 +492,7 @@ export default function Home() {
                   <BookCardVertical
                     key={item.id}
                     book={{
-                      title: item.books?.title ?? "Unknown",
+                      title: item.books?.title ?? t("common.unknown"),
                       author: item.books?.author,
                       cover_url: item.books?.cover_url,
                     }}
@@ -495,13 +504,16 @@ export default function Home() {
             </View>
           ) : null}
         </ScrollView>
+        )}
       </SafeAreaView>
 
       <ConfirmModal
         visible={confirmStart}
-        title="Start reading session?"
-        message={nextBlock?.books ? `Start "${nextBlock.books.title}"?` : "Start your scheduled reading session now?"}
-        confirmLabel="Start"
+        title={t("home.confirmStartTitle")}
+        message={nextBlock?.books
+          ? t("home.confirmStart", { title: nextBlock.books.title })
+          : t("home.confirmStartNoBook")}
+        confirmLabel={t("common.start")}
         icon="auto_stories"
         tone="primary"
         onCancel={() => setConfirmStart(false)}

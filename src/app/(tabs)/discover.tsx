@@ -10,9 +10,11 @@ import { searchBooks, getBooksBySubject, buildCoverUrl, extractOpenLibraryId, ty
 import { prefetchCovers } from "../../lib/cover-prefetch";
 import { usePullRefresh, REFRESH_TINT, REFRESH_COLORS } from "../../lib/use-pull-refresh";
 import TopAppBar from "../../components/TopAppBar";
+import QueryError from "../../components/QueryError";
 import Icon from "../../components/Icon";
 import { SkeletonBlock } from "../../components/Skeleton";
 import { Colors } from "../../constants/colors";
+import { t, tDynamic } from "../../i18n";
 
 const GENRES = [
   { label: "All Curated" },
@@ -31,6 +33,19 @@ const SUBJECT_MAP: Record<string, string> = {
   "Classics": "classic",
   "Poetry": "poetry",
 };
+
+const GENRE_LABEL_KEYS: Record<string, string> = {
+  "All Curated": "allCurated",
+  "Mystery": "mystery",
+  "Sci-Fi": "sciFi",
+  "Memoirs": "memoirs",
+  "Classics": "classics",
+  "Poetry": "poetry",
+};
+
+function genreLabel(label: string) {
+  return tDynamic(`discover.genre.${GENRE_LABEL_KEYS[label] ?? "allCurated"}`);
+}
 
 function olToDisplay(doc: OLSearchResult) {
   return {
@@ -55,19 +70,19 @@ export default function Discover() {
     return () => clearTimeout(timer);
   }, [query]);
 
-  const { data: profile, refetch: refetchProfile, isRefetching: refetchingProfile } = useQuery({
+  const { data: profile, refetch: refetchProfile, isRefetching: refetchingProfile, isError: profileIsError, error: profileError } = useQuery({
     queryKey: ["profile", userId],
     queryFn: () => getProfile(userId!),
     enabled: !!userId,
   });
 
-  const { data: searchResults, isLoading: searching, refetch: refetchSearch, isRefetching: refetchingSearch } = useQuery({
+  const { data: searchResults, isLoading: searching, refetch: refetchSearch, isRefetching: refetchingSearch, isError: searchIsError, error: searchError } = useQuery({
     queryKey: ["ol-search", debouncedQuery],
     queryFn: () => searchBooks(debouncedQuery, 20),
     enabled: debouncedQuery.length >= 2,
   });
 
-  const { data: subjectResults, isLoading: subjectLoading, refetch: refetchSubject, isRefetching: refetchingSubject } = useQuery({
+  const { data: subjectResults, isLoading: subjectLoading, refetch: refetchSubject, isRefetching: refetchingSubject, isError: subjectIsError, error: subjectError } = useQuery({
     queryKey: ["ol-subject", activeGenre],
     queryFn: () => getBooksBySubject(SUBJECT_MAP[activeGenre] ?? "fiction", 20),
     enabled: !debouncedQuery,
@@ -81,7 +96,7 @@ export default function Discover() {
 
   const topGenre = genreEntries[0]?.[0] ?? "fiction";
 
-  const { data: favoriteResults, isLoading: favoriteLoading, refetch: refetchFavorites, isRefetching: refetchingFavorites } = useQuery({
+  const { data: favoriteResults, isLoading: favoriteLoading, refetch: refetchFavorites, isRefetching: refetchingFavorites, isError: favoriteIsError, error: favoriteError } = useQuery({
     queryKey: ["ol-favorites", topGenre],
     queryFn: () => getBooksBySubject(topGenre, 20),
     enabled: !debouncedQuery && !!topGenre && activeGenre === "All Curated",
@@ -94,6 +109,15 @@ export default function Discover() {
     [refetchProfile, refetchSearch, refetchSubject, refetchFavorites],
     refreshing
   );
+
+  const hasQueryError = profileIsError || searchIsError || subjectIsError || favoriteIsError;
+
+  const retryFailedQueries = () => {
+    if (profileError) refetchProfile();
+    if (searchError) refetchSearch();
+    if (subjectError) refetchSubject();
+    if (favoriteError) refetchFavorites();
+  };
 
   const displayDocs = React.useMemo(
     () => (debouncedQuery ? searchResults : subjectResults) ?? [],
@@ -115,15 +139,18 @@ export default function Discover() {
     <View className="flex-1 bg-surface">
       <SafeAreaView edges={["top"]} className="flex-1">
         <TopAppBar 
-        title="Discover" 
+        title={t('discover.title')} 
         rightSlot={
           <Pressable onPress={() => router.push("/profile" as never)} className="w-9 h-9 rounded-full bg-primary items-center justify-center active:opacity-80">
             <Text className="font-display text-sm text-on-primary">
-              {(profile?.display_name ?? "R")[0].toUpperCase()}
+              {(profile?.display_name ?? t('discover.avatarFallback'))[0].toUpperCase()}
             </Text>
           </Pressable>
         } />
 
+        {hasQueryError ? (
+          <QueryError onRetry={retryFailedQueries} />
+        ) : (
         <ScrollView
           className="flex-1 px-margin-page"
           contentContainerStyle={{ paddingBottom: 120, gap: 32 }}
@@ -138,7 +165,7 @@ export default function Discover() {
               <Icon name="search" size={20} color={Colors.outline} />
               <TextInput
                 className="flex-1 font-label-md text-on-surface"
-                placeholder="Search curated titles..."
+                placeholder={t('discover.searchPlaceholder')}
                 placeholderTextColor={Colors.outline}
                 value={query}
                 onChangeText={setQuery}
@@ -166,7 +193,7 @@ export default function Discover() {
                       className={active ? "px-6 py-2 rounded-full bg-primary" : "px-6 py-2 rounded-full bg-surface-variant"}
                     >
                       <Text className={active ? "font-label-md text-on-primary" : "font-label-md text-on-surface-variant"}>
-                        {g.label}
+                        {genreLabel(g.label)}
                       </Text>
                     </Pressable>
                   );
@@ -184,7 +211,7 @@ export default function Discover() {
                     className={active ? "px-6 py-2 rounded-full bg-primary" : "px-6 py-2 rounded-full bg-surface-variant"}
                   >
                     <Text className={active ? "font-label-md text-on-primary" : "font-label-md text-on-surface-variant"}>
-                      {g.label}
+                      {genreLabel(g.label)}
                     </Text>
                   </Pressable>
                 );
@@ -206,7 +233,7 @@ export default function Discover() {
             ) : displayDocs.length > 0 ? (
               <View className="gap-4">
                 <Text className="font-headline-lg-mobile text-on-surface">
-                  Results for &ldquo;{debouncedQuery}&rdquo;
+                  {t('discover.resultsFor', { query: debouncedQuery })}
                 </Text>
                 <View className="gap-y-6">
                   {displayDocs.map((doc) => {
@@ -222,7 +249,7 @@ export default function Discover() {
                             <Image source={{ uri: d.cover_url }} style={{ width: "100%", height: "100%" }} contentFit="cover" recyclingKey={d.cover_url} transition={150} />
                           ) : (
                             <View className="flex-1 items-center justify-center">
-                              <Text className="text-outline font-display text-headline-md">{d.title[0] ?? "?"}</Text>
+                              <Text className="text-outline font-display text-headline-md">{d.title[0] ?? t('discover.coverFallback')}</Text>
                             </View>
                           )}
                         </View>
@@ -235,7 +262,7 @@ export default function Discover() {
               </View>
             ) : (
               <View className="gap-2 pt-4 items-center">
-                <Text className="font-body-md text-on-surface-variant">No results for &ldquo;{debouncedQuery}&rdquo;</Text>
+                <Text className="font-body-md text-on-surface-variant">{t('discover.noResultsFor', { query: debouncedQuery })}</Text>
               </View>
             )
           ) : activeGenre === "All Curated" ? (
@@ -253,7 +280,7 @@ export default function Discover() {
               )}
               {!subjectLoading && perfectDocs.length > 0 && (
                 <View className="gap-4">
-                  <Text className="font-headline-lg-mobile text-on-surface">Perfect for Tonight</Text>
+                  <Text className="font-headline-lg-mobile text-on-surface">{t('discover.perfectForTonight')}</Text>
                   <View className="gap-4">
                     {perfectDocs.map((doc, i) => {
                       const d = olToDisplay(doc);
@@ -262,7 +289,7 @@ export default function Discover() {
                           key={d.key}
                           coverUrl={d.cover_url}
                           title={d.title}
-                          author={d.author ? `by ${d.author}` : ""}
+                          author={d.author ? t('discover.byAuthor', { author: d.author }) : ""}
                           onPress={() => { prefetchCovers([d.cover_url]); router.push(`/book-detail?open_library_id=${d.open_library_id}`); }}
                         />
                       );
@@ -288,7 +315,7 @@ export default function Discover() {
               )}
               {!favoriteLoading && favoriteDocs.length > 0 && (
                 <View className="gap-4">
-                  <Text className="font-headline-lg-mobile text-on-surface">Based on Your Favorites</Text>
+                  <Text className="font-headline-lg-mobile text-on-surface">{t('discover.basedOnYourFavorites')}</Text>
                   <ScrollView
                     horizontal
                     nestedScrollEnabled
@@ -308,7 +335,7 @@ export default function Discover() {
                               <Image source={{ uri: d.cover_url }} style={{ width: "100%", height: "100%" }} contentFit="cover" recyclingKey={d.cover_url} transition={150} />
                             ) : (
                               <View className="flex-1 items-center justify-center">
-                                <Text className="text-outline font-display text-headline-md">{d.title[0] ?? "?"}</Text>
+                                <Text className="text-outline font-display text-headline-md">{d.title[0] ?? t('discover.coverFallback')}</Text>
                               </View>
                             )}
                           </View>
@@ -323,7 +350,7 @@ export default function Discover() {
             </>
           ) : (
             <View className="gap-4">
-              <Text className="font-headline-lg-mobile text-on-surface">{activeGenre} Books</Text>
+              <Text className="font-headline-lg-mobile text-on-surface">{t('discover.genreBooks', { genre: genreLabel(activeGenre) })}</Text>
               <View className="gap-y-6">
                 {displayDocs.map((doc) => {
                   const d = olToDisplay(doc);
@@ -338,7 +365,7 @@ export default function Discover() {
                           <Image source={{ uri: d.cover_url }} style={{ width: "100%", height: "100%" }} contentFit="cover" recyclingKey={d.cover_url} transition={150} />
                         ) : (
                           <View className="flex-1 items-center justify-center">
-                            <Text className="text-outline font-display text-headline-md">{d.title[0] ?? "?"}</Text>
+                            <Text className="text-outline font-display text-headline-md">{d.title[0] ?? t('discover.coverFallback')}</Text>
                           </View>
                         )}
                       </View>
@@ -351,6 +378,7 @@ export default function Discover() {
             </View>
           )}
         </ScrollView>
+        )}
       </SafeAreaView>
     </View>
   );
